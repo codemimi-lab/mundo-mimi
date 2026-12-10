@@ -2,7 +2,7 @@
 import { App } from './main.js';
 import { GameState, CITIES } from '../game/data.js';
 import { HAIR_3D, GENDER_HAIRS, HAIR_COLORS, FACES_3D, OUTFITS_3D, GENDER_OUTFITS, OUTFIT_COLORS } from './doll.js';
-import { narrar, narradorDisponible } from './narrator.js';
+import { narrar, saltarFrase, lineasTormenta, setNarradorPorGenero } from './narrator.js';
 
 const ROPA_HEX = OUTFIT_COLORS;
 
@@ -104,31 +104,33 @@ export class UI {
   }
 
   // ---------- TORMENTA ----------
-  storm() {
+  async storm() {
     this.screen('storm');
+    setNarradorPorGenero(this.p.gender); // chica → voz 4 · chico → voz 5
     const txt = this.root.querySelector('#storm-text');
-    const lines = [
-      `Esta es la historia de ${GameState.name}.`,
-      'Una noche, el cielo se oscureció de golpe...',
-      'El viento aullaba. La lluvia caía sin parar.',
-      '¡CRACK! Un rayo partió la noche en dos.',
-      'La tormenta era brutal... y tu hogar se derrumbó.',
-      'Al amanecer, solo quedaban escombros.',
-      'Pero no todo está perdido: puedes empezar de nuevo.',
-    ];
-    let i = 0;
-    txt.textContent = lines[0];
-    narrar(lines[0]);
+    const lines = lineasTormenta(GameState.name);
+    this._stormToken = Symbol('storm');
+    const my = this._stormToken;
     const aviso = this.root.querySelector('#storm-narrador');
-    if (aviso) aviso.textContent = narradorDisponible()
-      ? '🔊 El narrador está leyendo… (pulsa N para silenciar)'
-      : '🔇 Este navegador no tiene voces en español todavía';
-    clearInterval(this._st);
-    this._st = setInterval(() => {
-      i++; if (i >= lines.length) { clearInterval(this._st); this.root.querySelector('#storm-next').style.display = 'inline-block'; return; }
+    if (aviso) aviso.textContent = `🔊 Narrando con la voz ${this.p.gender === 'chica' ? '4 (joven latina)' : '5 (narrador grave)'} · clic o ENTER para saltar · N silencia`;
+    // saltar frase con clic o ENTER en la pantalla de tormenta
+    const scr = this.root.querySelector('#scr-storm');
+    const onSkip = () => saltarFrase();
+    scr.addEventListener('click', onSkip);
+    const onKey = (e) => { if (e.key === 'Enter') saltarFrase(); };
+    addEventListener('keydown', onKey);
+    for (let i = 0; i < lines.length; i++) {
+      if (this._stormToken !== my) return; // el usuario salió de la escena
       txt.textContent = lines[i];
-      narrar(lines[i]);
-    }, 3800);
+      txt.style.opacity = 0;
+      this.root.querySelector('#scr-storm') && (txt.animate ? txt.animate({ opacity: [0, 1] }, 400) : (txt.style.opacity = 1));
+      await narrar(lines[i]);
+      if (this._stormToken !== my) break;
+      await new Promise(r => setTimeout(r, 650));
+    }
+    if (this._stormToken === my) this.root.querySelector('#storm-next').style.display = 'inline-block';
+    scr.removeEventListener('click', onSkip);
+    removeEventListener('keydown', onKey);
   }
 
   // ---------- ELIGIUDAD ----------
