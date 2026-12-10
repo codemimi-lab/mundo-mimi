@@ -1,0 +1,14 @@
+# dependencies
+/node_modules
+# build
+/dist
+/.astro
+# logs
+npm-debug.log*
+# entornos y tokens (regla de privacidad: nunca subir)
+.env
+.env*
+.vercel
+# editor/OS
+.vscode/
+.DS_Store
