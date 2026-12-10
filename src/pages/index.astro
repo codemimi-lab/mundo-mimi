@@ -61,7 +61,28 @@
       #scr-game { position:fixed; inset:auto 0 0 0; z-index:4; display:flex; justify-content:space-between; padding:14px 18px; pointer-events:none; }
       #hud-city { background:rgba(10,14,24,.62); padding:8px 14px; border-radius:12px; font-weight:700; color:var(--gold); font-size:15px; }
       #hud-where { background:rgba(10,14,24,.55); padding:8px 14px; border-radius:12px; font-size:14px; color:#bfe3ff; }
-      #hud-ctrl { position:fixed; top:14px; right:18px; z-index:4; background:rgba(10,14,24,.55); padding:8px 12px; border-radius:12px; font-size:12.5px; color:#9fb3d1; }
+      #hud-clock { background:rgba(10,14,24,.62); padding:8px 14px; border-radius:12px; font-size:15px; color:#eaf1ff; }
+      #hud-clock b { color:var(--gold); font-size:17px; }
+      #hud-coins { background:rgba(10,14,24,.62); padding:8px 14px; border-radius:12px; font-size:15px; color:#ffe9a8; }
+      .toprow { position:fixed; top:0; left:0; right:0; z-index:4; display:flex; justify-content:space-between; align-items:flex-start; padding:14px 18px; pointer-events:none; }
+
+      /* barra de acción (cocinar/trabajar) */
+      #action { position:fixed; inset:0; z-index:7; display:none; align-items:center; justify-content:center; }
+      #action .inner { width:min(480px, 86vw); background:rgba(10,14,24,.9); border:2px solid var(--gold); border-radius:14px; padding:18px 20px; text-align:center; }
+      #action-label { margin-bottom:10px; font-size:17px; }
+      #action-fill { height:10px; width:0%; background:linear-gradient(90deg, var(--gold), #ffb74d); border-radius:6px; }
+
+      /* fundido al dormir */
+      #fade { position:fixed; inset:0; z-index:8; background:#000; opacity:0; display:none; align-items:center; justify-content:center; transition:opacity .9s; flex-direction:column; gap:14px; color:#cfe3ff; font-size:20px; }
+
+      /* vestidor */
+      #wardrobe { position:fixed; inset:0; z-index:6; display:none; flex-direction:column; gap:12px; align-items:center; justify-content:center; background:rgba(6,10,20,.72); }
+      #wardrobe h3 { margin:0; color:var(--gold); font-size:22px; }
+
+      /* avisos */
+      #toast { position:fixed; top:64px; left:50%; transform:translate(-50%,-14px); z-index:9; background:rgba(10,14,24,.92); border:1px solid var(--gold); color:#fff; padding:11px 18px; border-radius:13px; font-size:15px; opacity:0; pointer-events:none; transition:.35s; max-width:82vw; text-align:center; }
+      #toast.on { opacity:1; transform:translate(-50%,0); }
+      #hud-ctrl { position:fixed; bottom:16px; left:18px; z-index:4; background:rgba(10,14,24,.55); padding:8px 12px; border-radius:12px; font-size:12.5px; color:#9fb3d1; }
       #hud-hint { position:fixed; left:50%; bottom:88px; transform:translateX(-50%); z-index:4; background:rgba(10,14,24,.85); border:1px solid var(--gold); padding:10px 18px; border-radius:13px; font-size:17px; display:none; }
       #hud-hint b { color:var(--gold); }
 
@@ -109,12 +130,32 @@
     </section>
 
     <!-- HUD del juego -->
-    <div id="scr-game" class="screen hidden" style="padding:0">
+    <div class="toprow" id="hud-top">
       <div id="hud-city">🏙️ Ciudad</div>
+      <div style="display:flex;gap:10px">
+        <div id="hud-clock">☀️ 07:00</div>
+        <div id="hud-coins">🪙 100</div>
+      </div>
+    </div>
+    <div id="scr-game" class="screen hidden" style="padding:0">
       <div id="hud-where"></div>
     </div>
     <div id="hud-ctrl">WASD/flechas: caminar · ratón: girar cámara · rueda: zoom · E: interactuar · ESC: cerrar</div>
     <div id="hud-hint"></div>
+
+    <!-- barra de acción (cocinar / trabajar) -->
+    <div id="action" style="display:none">
+      <div class="inner">
+        <div id="action-label"></div>
+        <div style="background:#1c2740;border-radius:6px;overflow:hidden"><div id="action-fill"></div></div>
+      </div>
+    </div>
+
+    <!-- dormir -->
+    <div id="fade" style="display:none"><div id="fade-label">🌙 Durmiendo…</div></div>
+
+    <!-- vestidor -->
+    <div id="wardrobe" style="display:none"></div>
 
     <!-- DIÁLOGO -->
     <div id="dlg">

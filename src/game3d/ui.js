@@ -17,6 +17,12 @@ export class UI {
 
   screen(name) {
     this.root.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.dataset.screen !== name));
+    const game = name === 'game';
+    for (const id of ['hud-top', 'hud-ctrl', 'hud-where']) {
+      const el = document.getElementById(id);
+      if (el) el.style.display = game ? '' : 'none';
+    }
+    if (!game) { const h = document.getElementById('hud-hint'); if (h) h.style.display = 'none'; }
     document.body.dataset.ui = name;
   }
 

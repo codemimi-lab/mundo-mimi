@@ -13,6 +13,10 @@ export const GameState = {
   playerFace: 0,
   cityIndex: 0,
   returnPos: null, // dónde reaparecer al salir de un edificio
+  // estado de vida (sistema 3D)
+  coins: 100,
+  cooked: null,   // plato preparado en la cocina
+  limpio: true,   // se ensucia al nadar/trabajar
 };
 
 // Las tres ciudades: mismo diseño base; cada una tiene un rasgo único.
@@ -82,6 +86,25 @@ export const MANSION_INFO =
   '¡Tu nueva mansión! De madera, con jacuzzi, piscina con cascada, 3 habitaciones ' +
   'con baño y vestidor, sala de juegos, 2 cocinas, 3 comedores, 4 salas de estar ' +
   'y 4 pisos para invitados. (Fase 3: podrás entrar y recorrer cada piso.)';
+
+// ============================================================
+// SISTEMA DE VIDA: tiempo, trabajo, cocina, ropa
+// ============================================================
+export const JUEGO = {
+  dias: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'],
+  diasTrabajo: [0, 4],           // lunes y viernes
+  negocio: 'Dulcería La Estrella',
+  turno: [9, 17],                // horario laboral (hora de inicio y fin)
+  diaSegundos: 900,              // 15 minutos reales = 1 día completo
+  suenoSegundos: 20,             // acostarse = pasan 20 s y amanece
+  horaInicio: 7,                 // el día arranca a las 7:00
+  sueldo: 50,                    // monedas por turno
+  comidaSegundos: 4,             // cocinar
+  trabajoSegundos: 20,           // duración del turno
+};
+
+export const PLATOS = ['sopa de estrellas', 'tortilla de patatas', 'arroz con leche', 'pasta del mar', 'flan de caramelo'];
+export const ROPA_NOMBRES = { 0: 'vestido', 1: 'camiseta', 2: 'chaqueta', 3: 'traje de baño' };
 
 // Vecinos paseables con los que hablar por la ciudad (los que NO tienen
 // "inside" pasean por la calle; los que sí, viven/trabajan dentro del edificio)

@@ -805,6 +805,103 @@ export function buildHouseInterior(scene, idx, vecino) {
   return { colliders, interactables, neighbors: [], spawn: { x: 0, z: -0.5, yaw: Math.PI } };
 }
 
+// ============================================================
+// TU MANSIÓN: salón, cocina, comedor, dormitorio, baño, vestidor
+// ============================================================
+export function buildMansionInterior(scene) {
+  sceneTmp = scene;
+  const colliders = [];
+  const interactables = [];
+  const blk = (x, z, w, d) => colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+  const glowOn = (w, h, d, c, x, y, z) => { const m = box(w, h, d, c, x, y, z); m.material = new THREE.MeshBasicMaterial({ color: c }); return m; };
+  const W = 30, D = 24;
+
+  // suelo de madera noble + paredes
+  box(W, 0.2, D, 0xb08a5a, 0, 0.1, 0);
+  for (let lx = -W / 2 + 1.2; lx < W / 2; lx += 1.6) box(0.06, 0.22, D, 0x8a5f3e, lx, 0.11, 0);
+  box(W, 5, 0.7, 0xcbb490, 0, 2.5, -D / 2);
+  box(0.7, 5, D, 0xcbb490, -W / 2, 2.5, 0);
+  box(0.7, 5, D, 0xcbb490, W / 2, 2.5, 0);
+  box(W / 2 - 2.6, 5, 0.7, 0xcbb490, -W / 4 - 1.3, 2.5, D / 2);
+  box(W / 2 - 2.6, 5, 0.7, 0xcbb490, W / 4 + 1.3, 2.5, D / 2);
+  box(W, 0.3, D, 0x4a3c30, 0, 5.3, 0);
+  for (let lx = -10; lx <= 10; lx += 5) glowOn(1.4, 0.2, 1.4, 0xffe9a8, lx, 5.05, -4);
+  blk(0, -D / 2 - 1, W, 2); blk(-W / 2 - 1, 0, 2, D); blk(W / 2 + 1, 0, 2, D);
+
+  // ---------- COCINA (oeste) ----------
+  box(8.5, 1, 1.1, 0xd7ccc0, -9.6, 0.7, -D / 2 + 1);
+  box(8.5, 0.12, 1.15, 0x616a75, -9.6, 1.26, -D / 2 + 1);
+  box(1.5, 0.08, 0.8, 0x1a2028, -12.2, 1.34, -D / 2 + 1);
+  for (const [fx, fz] of [[-12.6, -D / 2 + 0.75], [-12.6, -D / 2 + 1.25], [-11.9, -D / 2 + 0.75], [-11.9, -D / 2 + 1.25]]) glowOn(0.35, 0.06, 0.35, 0xef5350, fx, 1.4, fz);
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.3, 0.4, 10), M(0xb0b7c4)); pot.position.set(-12.25, 1.6, -D / 2 + 1); sceneTmp.add(pot);
+  box(1.5, 2.4, 1, 0xe8edf2, -6.2, 1.4, -D / 2 + 0.9);       // nevera
+  box(7, 0.9, 0.6, 0x8a5f3e, -9.5, 3.4, -D / 2 + 0.7);       // muebles altos
+  box(2.6, 0.9, 1.4, 0x6b4a2f, -11, 0.75, 3);                // isla con fregadero
+  blk(-9.6, -D / 2 + 1, 8.7, 1.3); blk(-6.2, -D / 2 + 0.9, 1.7, 1.2); blk(-11, 3, 2.8, 1.6);
+  const st = makeTag('Cocina · fogones', '#ffe9a8'); st.scale.set(3.4, 0.7, 1); st.position.set(-12, 2.2, -D / 2 + 1.6); sceneTmp.add(st);
+  interactables.push({ type: 'cocinar', label: 'Cocinar algo rico', pos: new THREE.Vector3(-12.2, 0, -D / 2 + 2.4) });
+
+  // ---------- COMEDOR (centro-oeste) ----------
+  box(3.4, 0.9, 2, 0x8a5f3e, -9.8, 0.65, 8);
+  box(3.6, 0.12, 2.2, 0xd7ccc0, -9.8, 1.16, 8);
+  const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 10), M(0xffffff)); plate.position.set(-9.8, 1.26, 8); sceneTmp.add(plate);
+  for (const [cx2, cz2] of [[-11.4, 8], [-8.2, 8], [-9.8, 6.6], [-9.8, 9.4]]) {
+    box(0.8, 0.5, 0.8, 0x6b4a2f, cx2, 0.35, cz2);
+  }
+  blk(-9.8, 8, 3.6, 2.2);
+  interactables.push({ type: 'comer', label: 'Sentarse a comer', pos: new THREE.Vector3(-9.8, 0, 6.4) });
+
+  // ---------- SALÓN (este) ----------
+  box(5, 0.5, 1.5, 0x4a617c, 7.5, 0.55, 7);
+  box(5, 1, 0.4, 0x4a617c, 7.5, 0.9, 7.7);
+  box(1.3, 0.16, 0.6, 0xffd97a, 6, 0.86, 7); box(1.3, 0.16, 0.6, 0xf5f1e8, 9, 0.86, 7);
+  blk(7.5, 7.3, 5.4, 1.4);
+  interactables.push({ type: 'sentar', label: 'Sentarse en el sofá', pos: new THREE.Vector3(7.5, 0, 6.2), seat: { x: 7.5, z: 6.7, ry: Math.PI } });
+  box(1.6, 0.7, 1.6, 0x93414f, 12.5, 0.55, 3.5);
+  blk(12.5, 3.5, 1.8, 1.8);
+  interactables.push({ type: 'sentar', label: 'Sentarse en el sillón', pos: new THREE.Vector3(11, 0, 3.5), seat: { x: 12.3, z: 3.5, ry: -Math.PI / 2 } });
+  box(4.2, 0.14, 1.4, 0x1a2028, 9.5, 0.5, 0);
+  box(3.4, 1.9, 0.18, 0x11141a, 9.5, 1.9, -1);
+  glowOn(3.1, 1.6, 0.05, 0x7fd7ff, 9.5, 1.9, -0.88);
+  box(6, 0.08, 4.5, 0x93414f, 8.5, 0.24, 4);
+  blk(9.5, -0.7, 3.8, 0.8);
+
+  // ---------- DORMITORIO (norte-este) ----------
+  box(0.4, 5, 9, 0xbfa781, 3.6, 2.5, -7.2);
+  blk(3.6, -7.2, 0.5, 9);
+  box(3, 0.55, 4.6, 0xe8edf2, 9.6, 0.6, -8.5);
+  box(3, 0.4, 4.7, 0x93414f, 9.6, 0.95, -8.3);
+  box(1.35, 0.25, 1.3, 0xffffff, 8.2, 1.2, -10.3); box(1.35, 0.25, 1.3, 0xffffff, 11, 1.2, -10.3);
+  box(3.3, 1.6, 0.35, 0x5d4037, 9.6, 1.0, -11.1);
+  box(0.9, 0.8, 0.9, 0x6b4a2f, 7.6, 0.6, -10.8); glowOn(0.5, 0.5, 0.5, 0xffd97a, 7.6, 1.25, -10.8);
+  blk(9.6, -9.5, 3.4, 3.6);
+  const bedT = makeTag('Tu cama', '#ffe9a8'); bedT.scale.set(2.4, 0.6, 1); bedT.position.set(9.6, 2.6, -8.5); sceneTmp.add(bedT);
+  interactables.push({ type: 'dormir', label: 'Acostarse (pasa la noche)', pos: new THREE.Vector3(8.4, 0, -6.6) });
+
+  // ---------- VESTIDOR ----------
+  box(3.2, 3.6, 1.2, 0x7a5a35, 5.4, 1.9, -3.5);
+  const vtag = makeTag('Vestidor', '#ffe9a8'); vtag.scale.set(2.4, 0.6, 1); vtag.position.set(5.4, 4.2, -3.5); sceneTmp.add(vtag);
+  blk(5.4, -3.5, 3.4, 1.4);
+  interactables.push({ type: 'ropa', label: 'Abrir el vestidor (ropa)', pos: new THREE.Vector3(5.4, 0, -2.3) });
+
+  // ---------- BAÑO (sureste) con ducha ----------
+  box(0.4, 5, 7, 0xbfa781, 9.2, 2.5, 8.5);
+  box(7, 5, 0.4, 0xbfa781, 12.5, 2.5, 5.2);
+  blk(9.2, 8.5, 0.5, 7); blk(12.5, 8.2, 7, 0.5);
+  box(2.4, 0.24, 2.4, 0xe8edf2, 12.4, 0.2, 9.8);
+  const glass = box(2.4, 2.6, 0.08, 0xbfe3ff, 12.4, 1.6, 8.62);
+  glass.material = new THREE.MeshPhongMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.35 });
+  glowOn(0.3, 0.3, 0.3, 0xdfe8ef, 12.4, 2.9, 10.7);
+  box(1.1, 0.9, 0.7, 0xffffff, 10.3, 0.65, 10.6);
+  box(1.5, 0.9, 0.8, 0xd7ccc0, 10.6, 0.7, 5.9); glowOn(1.1, 0.1, 0.5, 0xbfe3ff, 10.6, 1.18, 5.85);
+  const btag = makeTag('Baño', '#ffe9a8'); btag.scale.set(1.8, 0.5, 1); btag.position.set(12, 3.6, 9.6); sceneTmp.add(btag);
+  interactables.push({ type: 'duchar', label: 'Ducharse', pos: new THREE.Vector3(11.6, 0, 9.3) });
+
+  const ex = makeTag('SALIDA (E)', '#b8f0c0'); ex.scale.set(2.4, 0.6, 1); ex.position.set(0, 3.4, D / 2 - 0.8); sceneTmp.add(ex);
+  interactables.push({ type: 'exit', label: 'Salir al patio', pos: new THREE.Vector3(0, 0, D / 2 - 1.4) });
+  return { colliders, interactables, neighbors: [], spawn: { x: 0, z: 6, yaw: Math.PI } };
+}
+
 function mulberry32(a) {
   return function () {
     a |= 0; a = (a + 0x6D2B79F5) | 0;

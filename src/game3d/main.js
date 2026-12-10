@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { makeDoll, makeTag, GENDER_HAIRS, OUTFITS_3D, HAIR_COLORS, GENDER_OUTFITS, OUTFIT_COLORS } from './doll.js';
-import { buildWorld, buildHotelFloor, buildSimpleInterior, buildHouseInterior } from './world.js';
-import { GameState, CITIES, HERMANAS, VECINOS, DULCERA, SALUDOS_VECINO, CASAS } from '../game/data.js';
+import { makeDoll, makeTag, GENDER_HAIRS, OUTFITS_3D, HAIR_COLORS, GENDER_OUTFITS, OUTFIT_COLORS, CLOSET_OUTFITS } from './doll.js';
+import { buildWorld, buildHotelFloor, buildSimpleInterior, buildHouseInterior, buildMansionInterior } from './world.js';
+import { GameState, CITIES, HERMANAS, VECINOS, DULCERA, SALUDOS_VECINO, CASAS, JUEGO, PLATOS } from '../game/data.js';
 
 const ROPA_IDX = (o) => Math.max(0, OUTFITS_3D.indexOf(o));
 
@@ -22,10 +22,19 @@ export class App {
     this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 1600);
 
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x6a7a5a, 1.35)); // más luz para que los colores se vean vivos
-    const sun = new THREE.DirectionalLight(0xfff2d9, 1.15);
-    sun.position.set(60, 120, 40); this.scene.add(sun);
+    this.hemi = this.scene.children[this.scene.children.length - 1];
+    this.sun = new THREE.DirectionalLight(0xfff2d9, 1.15);
+    this.sun.position.set(60, 120, 40); this.scene.add(this.sun);
     const fill = new THREE.DirectionalLight(0xcfe4ff, 0.45); // luz de relleno para las sombras
     fill.position.set(-50, 60, -60); this.scene.add(fill);
+    this.fill = fill;
+
+    // ---------- TIPO DE JUEGO: reloj del mundo ----------
+    this.t = JUEGO.horaInicio * 60;      // minutos de juego (arranca a las 7:00)
+    this.diaNum = 1;                     // nº de día
+    this.dayIdx = 0;                     // 0 = Lunes
+    this.sentado = null;
+    this.accion = false;                 // true mientras cocinas/trabajas/duermes
 
     this.worldGroup = new THREE.Group(); this.scene.add(this.worldGroup);
 
@@ -36,7 +45,7 @@ export class App {
     this.data = { colliders: [], interactables: [], neighbors: [] };
     this.currentKey = null;
 
-    addEventListener('keydown', (e) => { this.keys[e.code] = true; if (e.code === 'KeyE') this.pulsarE(); if (e.code === 'Escape') cerrarDialogo(); });
+    addEventListener('keydown', (e) => { this.keys[e.code] = true; if (e.code === 'KeyE') this.pulsarE(); if (e.code === 'Escape') { cerrarDialogo(); cerrarVestidor(); } });
     addEventListener('keyup', (e) => { this.keys[e.code] = false; });
     addEventListener('resize', () => this.resize());
     const cv = this.renderer.domElement;
@@ -140,6 +149,8 @@ export class App {
     } else if (key.startsWith('casa-')) {
       const n = parseInt(key.split('-')[1], 10);
       this.data = buildHouseInterior(this.worldGroup, n, CASAS[n]);
+    } else if (key === 'mansion') {
+      this.data = buildMansionInterior(this.worldGroup);
     } else {
       let npcs = [];
       if (key === 'dulceria') npcs = [{ ...DULCERA, outfit: ROPA_IDX(DULCERA.outfit) }];
@@ -171,11 +182,13 @@ export class App {
 
   pulsarE() {
     if (this.state !== 'city' && this.state !== 'interior') return;
+    if (document.getElementById('wardrobe')?.style.display === 'flex') { cerrarVestidor(); return; }
     if (dialogoAbierto()) { cerrarDialogo(); return; }
     const t = this.cerca();
     if (!t) return;
     switch (t.type) {
       case 'door':
+        if (t.key === 'dulceria' && this.esTurno()) { this.irTrabajo(); break; }
         this.exitReturn = { x: t.pos.x, z: t.pos.z + 3 };
         this.loadInterior(t.key);
         break;
@@ -184,6 +197,12 @@ export class App {
         break;
       case 'stairs-up': this.loadInterior('hotel-2'); break;
       case 'stairs-down': this.loadInterior('hotel-lobby'); break;
+      case 'cocinar': this.cocinar(); break;
+      case 'comer': this.comer(); break;
+      case 'sentar': this.sentarse(t); break;
+      case 'dormir': this.dormir(); break;
+      case 'duchar': GameState.limpio = true; abrirDialogo('Baño', '¡Qué frescor! Acabas de ducharte. Ahora hueles a limpio. 🚿'); break;
+      case 'ropa': abrirVestidor(this); break;
       case 'exit':
         if (this.currentKey && this.currentKey.startsWith('hotel') && t.label.includes('Bajar')) { this.loadInterior('hotel-lobby'); break; }
         this.loadCity(this.exitReturn);
@@ -191,10 +210,117 @@ export class App {
     }
   }
 
+  // ---------- acciones de vida ----------
+  async cocinar() {
+    if (this.accion || GameState.cooked) {
+      if (GameState.cooked) abrirDialogo('Cocina', 'Ya tienes ' + GameState.cooked + ' esperando en la mesa del comedor.');
+      return;
+    }
+    await barra(JUEGO.comidaSegundos * 1000, '🍳 Cocinando algo rico…');
+    GameState.cooked = PLATOS[Math.floor(Math.random() * PLATOS.length)];
+    abrirDialogo('Cocina', '¡Listo! Has preparado ' + GameState.cooked + '. Ve a la mesa del comedor a comer.');
+  }
+
+  comer() {
+    if (GameState.cooked) {
+      const plato = GameState.cooked; GameState.cooked = null;
+      abrirDialogo('Comedor', 'Te comes ' + plato + ' despacito… ¡estaba delicioso! 😋');
+    } else {
+      abrirDialogo('Comedor', 'No hay nada en la mesa. Usa los fogones de la cocina para preparar algo.');
+    }
+  }
+
+  sentarse(t) {
+    if (this.sentado) { this.sentado = null; this.player.position.y = 0; return; }
+    this.sentado = t.seat;
+    this.player.position.set(t.seat.x, 0.58, t.seat.z);
+    this.player.rotation.y = t.seat.ry;
+  }
+
+  async dormir() {
+    if (this.accion) return;
+    this.accion = true; this.sentado = null;
+    const f = document.getElementById('fade');
+    f.style.display = 'block';
+    requestAnimationFrame(() => { f.style.opacity = 1; });
+    const t0 = Date.now();
+    const lbl = document.getElementById('fade-label');
+    const cuenta = setInterval(() => {
+      const s = Math.max(0, Math.ceil(JUEGO.suenoSegundos - (Date.now() - t0) / 1000));
+      lbl.textContent = '🌙 Durmiendo… amanece en ' + s + ' s';
+    }, 250);
+    await new Promise((r) => setTimeout(r, JUEGO.suenoSegundos * 1000));
+    clearInterval(cuenta);
+    this.t = 7 * 60; this.diaNum++; this.dayIdx = (this.dayIdx + 1) % 7;
+    this.accion = false;
+    f.style.opacity = 0;
+    setTimeout(() => { f.style.display = 'none'; }, 900);
+    toast(this.esTurnoActivo()
+      ? '☀️ Amanece: es ' + JUEGO.dias[this.dayIdx] + ' y HOY trabajas en ' + JUEGO.negocio + '.'
+      : '☀️ ¡Buenos días! Es ' + JUEGO.dias[this.dayIdx] + ', día ' + this.diaNum + '.', 6000);
+  }
+
+  async irTrabajo() {
+    if (this.accion) return;
+    await barra(JUEGO.trabajoSegundos * 1000, '🍰 Sirviendo caramelos en ' + JUEGO.negocio + '…');
+    GameState.coins += JUEGO.sueldo;
+    GameState.limpio = false;
+    abrirDialogo('Tu turno', '¡Turno completado! +' + JUEGO.sueldo + ' 🪙 (tienes ' + GameState.coins + '). Todo lleno de azúcar: date una ducha cuando llegues a casa.');
+  }
+
+  cambiarRopa(outfitIdx, colorIdx) {
+    GameState.player.outfit = outfitIdx;
+    GameState.player.color = colorIdx;
+    const p = this.player.position, ry = this.player.rotation.y;
+    this.worldGroup.remove(this.player);
+    this.addPlayer({ x: p.x, z: p.z, yaw: ry });
+  }
+
+  // ---------- RELOJ Y CICLO DÍA/NOCHE ----------
+  hora() { return Math.floor(this.t / 60) % 24; }
+  esTurno() { return JUEGO.diasTrabajo.includes(this.dayIdx) && this.hora() >= JUEGO.turno[0] && this.hora() < JUEGO.turno[1]; }
+  factorNoche() {
+    const h = this.t / 60; // 0..24
+    if (h >= 7 && h < 19) return 0;
+    if (h >= 5.5 && h < 7) return 1 - (h - 5.5) / 1.5;
+    if (h >= 19 && h < 21) return (h - 19) / 2;
+    return 1;
+  }
+  nuevoDia() {
+    this.t = this.t - 1440; this.diaNum++; this.dayIdx = (this.dayIdx + 1) % 7;
+    if (this.esTurnoActivo()) {
+      toast('💼 Hoy es ' + JUEGO.dias[this.dayIdx] + ': tienes turno en ' + JUEGO.negocio + ' de ' + JUEGO.turno[0] + ':00 a ' + JUEGO.turno[1] + ':00', 6000);
+    }
+  }
+  esTurnoActivo() { return JUEGO.diasTrabajo.includes(this.dayIdx); }
+
+  tickTiempo(dt) {
+    if (!this.accion) this.t += dt * (1440 / JUEGO.diaSegundos);
+    if (this.t >= 1440) this.nuevoDia();
+    const f = this.factorNoche();
+    const dia = new THREE.Color(0x87b5e0), noche = new THREE.Color(0x0a1024);
+    const sky = dia.clone().lerp(noche, f);
+    this.renderer.setClearColor(sky);
+    if (this.scene.fog) this.scene.fog.color.copy(sky);
+    this.sun.intensity = 1.15 * (1 - f) + 0.1;
+    this.sun.position.set(Math.cos((this.t / 1440) * Math.PI * 2) * 120, Math.max(20, Math.sin((this.t / 1440) * Math.PI * 2) * 130), 40);
+    this.hemi.intensity = 1.35 * (1 - f) + 0.5;
+    this.fill.intensity = 0.45 * (1 - f) + 0.12;
+    // HUD reloj + calendario + monedas
+    const hh = String(this.hora()).padStart(2, '0'), mm = String(Math.floor(this.t % 60)).padStart(2, '0');
+    const rel = document.getElementById('hud-clock');
+    if (rel) rel.innerHTML = `${f > 0.5 ? '🌙' : '☀️'} <b>${hh}:${mm}</b> · ${JUEGO.dias[this.dayIdx]} · Día ${this.diaNum}` +
+      (this.esTurnoActivo() && this.hora() < JUEGO.turno[0] ? ` · <span style="color:#ffd97a">💼 turno a las ${JUEGO.turno[0]}:00</span>` : '') +
+      (this.esTurno() ? ` · <span style="color:#8be08b">💼 ¡al trabajo!</span>` : '');
+    const mon = document.getElementById('hud-coins');
+    if (mon) mon.textContent = '🪙 ' + GameState.coins;
+  }
+
   // ---------- bucle ----------
   loop() {
     requestAnimationFrame(this.loop);
     const dt = Math.min(this.clock.getDelta(), 0.05);
+    this.tickTiempo(dt);
     if ((this.state === 'city' || this.state === 'interior') && this.player) {
       this.mover(dt);
       this.animar(dt);
@@ -207,6 +333,7 @@ export class App {
 
   mover(dt) {
     if (dialogoAbierto()) return;
+    if (this.sentado) { this.player.position.y = 0.58; return; } // sentado: no se mueve hasta pulsar E
     const k = this.keys;
     let ix = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
     let iz = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
@@ -216,19 +343,30 @@ export class App {
     const f = new THREE.Vector3(-Math.sin(this.azim), 0, -Math.cos(this.azim));
     const r = new THREE.Vector3(-f.z, 0, f.x);
     const dir = new THREE.Vector3().addScaledVector(f, iz).addScaledVector(r, ix).normalize();
-    // ¿estoy dentro de una zona de agua? => NADO
-    this.enAgua = null;
-    for (const s of this.swims || []) {
-      if (Math.abs(this.player.position.x - s.x) < s.w / 2 && Math.abs(this.player.position.z - s.z) < s.d / 2) { this.enAgua = s; break; }
-    }
-    const vel = (this.enAgua ? 4.2 : 7.5) * run * dt;
+    const vel = 7.5 * run * dt;
     const px = this.player.position;
+    const prevX = px.x, prevZ = px.z;
 
     const col = (x, z) => this.data.colliders.some(c => x > c.minX - 0.45 && x < c.maxX + 0.45 && z > c.minZ - 0.45 && z < c.maxZ + 0.45);
     if (!col(px.x + dir.x * vel, px.z)) px.x += dir.x * vel;
     if (!col(px.x, px.z + dir.z * vel)) px.z += dir.z * vel;
     this.player.rotation.y = Math.atan2(dir.x, dir.z);
     this.moving = true; this.walkT = (this.walkT || 0) + dt * run * 10;
+
+    // ¿zona de agua? => hay que llevar traje de baño puesto
+    this.enAgua = null; this.noTraje = false;
+    for (const s of this.swims || []) {
+      if (Math.abs(px.x - s.x) < s.w / 2 && Math.abs(px.z - s.z) < s.d / 2) {
+        if (GameState.player.outfit !== 3) {
+          px.set(prevX, px.y, prevZ);            // sin traje no se entra
+          this.noTraje = true;
+        } else {
+          this.enAgua = s;
+          GameState.limpio = false;
+        }
+        break;
+      }
+    }
   }
 
   animar() {
@@ -253,10 +391,12 @@ export class App {
       if (this.moving) this.player.position.y = 0.04 + Math.abs(Math.sin(this.walkT)) * 0.06;
       else this.player.position.y = 0;
     }
-    const t = this.enAgua ? { label: '🏊 ¡Estás nadando! Sal caminando cuando quieras' } : this.cerca();
+    const t = this.cerca();
     const hint = document.getElementById('hud-hint');
     if (hint) {
-      if (this.enAgua) { hint.style.display = 'block'; hint.innerHTML = '<b>🏊</b> Nadando — sal caminando cuando quieras'; }
+      if (this.noTraje) { hint.style.display = 'block'; hint.innerHTML = '🩱 <b>¡Necesitas el traje de baño!</b> (está en el vestidor de tu mansión)'; }
+      else if (this.enAgua) { hint.style.display = 'block'; hint.innerHTML = '<b>🏊</b> Nadando — sal caminando cuando quieras'; }
+      else if (this.sentado) { hint.style.display = 'block'; hint.innerHTML = '<b>E</b> — Levantarse'; }
       else if (t) { hint.style.display = 'block'; hint.innerHTML = `<b>E</b> — ${t.label}`; }
       else hint.style.display = 'none';
     }
@@ -314,6 +454,69 @@ export class App {
       this.preview.set(opts);
     }
   }
+}
+
+// ---------- helpers DOM ----------
+function toast(msg, ms = 4000) {
+  let el = document.getElementById('toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('on'), ms);
+}
+
+function barra(ms, label) {
+  return new Promise((res) => {
+    const el = document.getElementById('action');
+    document.getElementById('action-label').textContent = label;
+    const fill = document.getElementById('action-fill');
+    el.style.display = 'flex';
+    fill.style.transition = 'none'; fill.style.width = '0%';
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      fill.style.transition = 'width ' + ms + 'ms linear';
+      fill.style.width = '100%';
+    }));
+    setTimeout(() => { el.style.display = 'none'; res(); }, ms + 150);
+  });
+}
+
+function abrirVestidor(app) {
+  const w = document.getElementById('wardrobe');
+  const gen = GameState.player.gender;
+  w.innerHTML = '<h3>🧥 Vestidor — elige tu ropa</h3>';
+  const filas = document.createElement('div'); filas.className = 'opts';
+  CLOSET_OUTFITS[gen].forEach((oi) => {
+    const b = document.createElement('button');
+    b.className = 'opt' + (GameState.player.outfit === oi ? ' on' : '');
+    b.textContent = OUTFITS_3D[oi] + (oi === 3 ? ' 🩱' : '');
+    b.onclick = () => { app.cambiarRopa(oi, GameState.player.color); abrirVestidor(app); };
+    filas.append(b);
+  });
+  const cols = document.createElement('div'); cols.className = 'opts'; cols.style.marginTop = '10px';
+  OUTFIT_COLORS.forEach((c, ci) => {
+    const b = document.createElement('button');
+    b.className = 'sw' + (GameState.player.color === ci ? ' on' : '');
+    b.style.background = '#' + c.toString(16).padStart(6, '0');
+    b.onclick = () => { app.cambiarRopa(GameState.player.outfit, ci); abrirVestidor(app); };
+    cols.append(b);
+  });
+  const nota = document.createElement('p');
+  nota.className = 'hint';
+  nota.textContent = 'El traje de baño 🩱 es necesario para la piscina y para bañarte. Pulsa E o ESC para cerrar.';
+  const btn = document.createElement('button');
+  btn.className = 'go'; btn.textContent = 'Cerrar'; btn.style.marginTop = '12px';
+  btn.onclick = cerrarVestidor;
+  w.append(filas, cols, nota, btn);
+  w.style.display = 'flex';
+}
+function cerrarVestidor() {
+  const w = document.getElementById('wardrobe');
+  if (w) w.style.display = 'none';
 }
 
 // ---------- helpers de diálogo (DOM) ----------

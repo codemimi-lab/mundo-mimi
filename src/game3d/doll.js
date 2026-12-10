@@ -11,8 +11,10 @@ export const HAIR_COLORS = [
   { n: 'rubio', c: 0xd9a441 }, { n: 'pelirrojo', c: 0xb5533c },
 ];
 export const FACES_3D = ['feliz', 'seria', 'pícara', 'sorprendida'];
-export const OUTFITS_3D = ['vestido', 'camiseta', 'chaqueta'];
+export const OUTFITS_3D = ['vestido', 'camiseta', 'chaqueta', 'traje de baño'];
 export const GENDER_OUTFITS = { chica: [0, 1, 2], chico: [1, 2] };
+// En el vestidor sí se puede poner TODO, incluido el traje de baño (3)
+export const CLOSET_OUTFITS = { chica: [0, 1, 2, 3], chico: [1, 2, 3] };
 // Paleta de color de ropa (índices 0..n). Se comparte entre el taller y la escena.
 export const OUTFIT_COLORS = [0x4fc3f7, 0xef5350, 0x66bb6a, 0xffb74d, 0xab47bc, 0xf06292, 0x26c6da, 0xffee58];
 
@@ -34,7 +36,15 @@ export function makeDoll(opts = {}) {
   g.add(legs);
 
   // torso (vestido = falda más ancha abajo)
-  if (ropa === 'vestido') {
+  if (ropa === 'traje de baño') {
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(flaca ? 0.5 : 0.62, 0.8, 0.4), M(SKIN));
+    torso.position.y = 0.85;
+    g.add(torso);
+    const shorts = new THREE.Mesh(new THREE.BoxGeometry(flaca ? 0.54 : 0.66, 0.34, 0.44), M(o.outfitColor));
+    shorts.position.y = 0.62;
+    g.add(shorts);
+    if (flaca) { const top = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.22, 0.44), M(o.outfitColor)); top.position.y = 1.02; g.add(top); }
+  } else if (ropa === 'vestido') {
     const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.35, 0.55), M(o.outfitColor));
     skirt.position.y = 0.62;
     const top = new THREE.Mesh(new THREE.BoxGeometry(flaca ? 0.46 : 0.6, 0.45, 0.38), M(o.outfitColor));
@@ -51,9 +61,10 @@ export function makeDoll(opts = {}) {
     }
   }
 
-  // brazos
+  // brazos (con traje de baño van al aire, color piel)
+  const armC = ropa === 'traje de baño' ? SKIN : o.outfitColor;
   const bw = flaca ? 0.14 : 0.17;
-  const armL = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.62, bw), M(o.outfitColor));
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.62, bw), M(armC));
   armL.position.set(-(flaca ? 0.34 : 0.42), 0.95, 0);
   const armR = armL.clone(); armR.position.x = -armL.position.x;
   g.add(armL, armR);
