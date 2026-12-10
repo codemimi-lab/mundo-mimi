@@ -686,30 +686,131 @@ export function buildSimpleInterior(scene, key, npcs) {
   interactables.push({ type: 'exit', label: 'Salir a la ciudad', pos: new THREE.Vector3(0, 0, D / 2 - 1.6) });
 
   if (key === 'dulceria') {
-    for (let sh = 0; sh < 3; sh++) {
-      box(4, 2.6, 1.2, 0x8d6e63, -9 + sh * 9, 1.5, -8);
-      for (let j = 0; j < 4; j++) glow(0.7, 0.7, 0.4, [0xef5350, 0xffee58, 0x66bb6a, 0xab47bc][(sh + j) % 4], -10.4 + sh * 9 + j * 1, 2.1 + (j % 2) * 0.9, -7.2);
-      blk(-9 + sh * 9, -8, 4.2, 1.5);
+    // estantes llenos de dulces por la pared del fondo
+    for (let sh = 0; sh < 5; sh++) {
+      const sx2 = -12 + sh * 6;
+      box(5.2, 3.2, 0.9, 0x8d6e63, sx2, 1.9, -9.4);                    // estantería
+      for (let fila = 0; fila < 3; fila++) {
+        const fy = 1.1 + fila * 1.05;
+        for (let j = 0; j < 4; j++) {
+          const cx3 = sx2 - 1.8 + j * 1.2;
+          if ((sh + fila + j) % 4 === 0) {                             // frasco de caramelos
+            const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.85, 10),
+              new THREE.MeshPhongMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 }));
+            jar.position.set(cx3, fy + 0.45, -9.25); sceneTmp.add(jar);
+            const fill = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.6, 8), M([0xef5350, 0xffee58, 0x66bb6a, 0xab47bc][(j + fila) % 4]));
+            fill.position.set(cx3, fy + 0.32, -9.25); sceneTmp.add(fill);
+            const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.14, 10), M(0xffb74d));
+            lid.position.set(cx3, fy + 0.92, -9.25); sceneTmp.add(lid);
+          } else if ((sh + fila + j) % 4 === 1) {                       // piruletas
+            const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.8, 5), M(0xffffff));
+            stick.position.set(cx3, fy + 0.5, -9.25); sceneTmp.add(stick);
+            const pop = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), M([0xf06292, 0x4fc3f7, 0xba68c8, 0xffb300][j % 4]));
+            pop.position.set(cx3, fy + 1.05, -9.25); sceneTmp.add(pop);
+          } else if ((sh + fila + j) % 4 === 2) {                        // cajas de chocolates
+            box(0.9, 0.45, 0.6, [0x8d6e63, 0x5d4037, 0xa1887f][(j + fila) % 3], cx3, fy + 0.28, -9.2);
+            box(0.8, 0.1, 0.5, 0xffd54f, cx3, fy + 0.55, -9.2);
+          } else {                                                      // bolsas de chuches
+            box(0.7, 0.75, 0.35, [0x66bb6a, 0xef5350, 0x42a5f5][j % 3], cx3, fy + 0.42, -9.2);
+            box(0.7, 0.14, 0.35, 0xffffff, cx3, fy + 0.82, -9.2);
+          }
+        }
+      }
+      blk(sx2, -9.4, 5.4, 1.1);
     }
+    // vitrina de tartas junto al mostrador
+    box(4, 1.1, 1.6, 0xd7ccc0, 7, 0.75, 3.5);
+    const glass2 = box(3.8, 1.2, 1.4, 0xffffff, 7, 1.9, 3.5);
+    glass2.material = new THREE.MeshPhongMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.3 });
+    for (let c = 0; c < 3; c++) {
+      const cake = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.55, 0.5, 12), M([0xf48fb1, 0xffcc80, 0xa1887f][c]));
+      cake.position.set(5.8 + c * 1.2, 1.55, 3.5); sceneTmp.add(cake);
+      const cherry = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), M(0xe53935));
+      cherry.position.set(5.8 + c * 1.2, 1.9, 3.5); sceneTmp.add(cherry);
+    }
+    blk(7, 3.5, 4.2, 1.8);
     box(7, 1.2, 1.8, 0xd1567f, 0, 0.8, 4); blk(0, 4, 7, 2);
-    glow(2, 0.6, 0.3, 0xffd9e8, 0, 1.5, 3.4);
+    const reg = box(1, 0.7, 0.8, 0x4a4038, 2.4, 1.75, 4); // caja registradora
+    glow(0.7, 0.2, 0.5, 0x7fd7ff, 2.4, 2.15, 4);
+    glow(2, 0.6, 0.1, 0xffd9e8, 0, 4.1, D / 2 - 0.5); // cartel luminoso
     interactables.push({ type: 'info', label: 'Mostrador de dulces', pos: new THREE.Vector3(0, 0, 5.8), text: 'Caramelos de todos los colores, chocolates y nubes recién hechas. Vera te regala una bolsa de bienvenida.' });
+    interactables.push({ type: 'info', label: 'Vitrina de tartas', pos: new THREE.Vector3(7, 0, 5.2), text: 'Tartas de fresa, de caramelo y de chocolate… ¡Vera hornea cada mañana!' });
   } else if (key === 'farmacia') {
-    box(W - 4, 1.1, 0.9, 0x00695c, 0, 2.2, -10.1);
-    for (let sh = 0; sh < 9; sh++) glow(1, 1.7, 0.4, [0x4fc3f7, 0xba68c8, 0xffb74d, 0x81c784][sh % 4], -10.5 + sh * 2.6, 3.2, -9.6);
+    // dos hileras de estantes con frascos y pociones de otro mundo
+    for (let nivel = 0; nivel < 2; nivel++) {
+      const sy = 1.6 + nivel * 1.6;
+      box(W - 6, 0.24, 1.1, 0x5d4037, 0, sy, -9.6);
+      for (let sh = 0; sh < 11; sh++) {
+        const bx2 = -10.5 + sh * 2.1 + ((nivel + sh) % 2) * 0.5;
+        const tinte = [0x4fc3f7, 0xba68c8, 0xffb74d, 0x81c784, 0xf06292][(sh * 2 + nivel) % 5];
+        if ((sh + nivel) % 3 === 0) {                    // botella grande
+          const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 1.1, 9),
+            new THREE.MeshPhongMaterial({ color: tinte, transparent: true, opacity: 0.8, shininess: 80 }));
+          bot.position.set(bx2, sy + 0.68, -9.6); sceneTmp.add(bot);
+          const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.3, 8), M(0xa1887f));
+          cork.position.set(bx2, sy + 1.35, -9.6); sceneTmp.add(cork);
+        } else if ((sh + nivel) % 3 === 1) {             // poción brillante
+          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), new THREE.MeshPhongMaterial({ color: tinte, emissive: tinte, emissiveIntensity: 0.45, transparent: true, opacity: 0.9 }));
+          orb.position.set(bx2, sy + 0.56, -9.6); sceneTmp.add(orb);
+        } else {                                          // libreo de ungüento
+          box(0.7, 0.5, 0.5, tinte, bx2, sy + 0.38, -9.6);
+          box(0.72, 0.1, 0.52, 0xd7ccc0, bx2, sy + 0.68, -9.6);
+        }
+      }
+    }
+    blk(0, -9.6, W - 6, 1.2);
+    // cruz verde luminosa en la pared
+    glow(0.7, 2.4, 0.16, 0x69f0ae, W / 2 - 0.4, 3.2, -3); glow(2.4, 0.7, 0.16, 0x69f0ae, W / 2 - 0.4, 3.2, -3);
+    // barrica de hierbas y caldero
+    const barr = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.7, 1.4, 12), M(0x8d6e63));
+    barr.position.set(-11, 0.9, -2); sceneTmp.add(barr); blk(-11, -2, 1.7, 1.7);
+    const caldero = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), M(0x263238));
+    caldero.scale.y = 0.7; caldero.position.set(11, 0.75, -6); sceneTmp.add(caldero);
+    glow(0.9, 0.12, 0.9, 0x69f0ae, 11, 1.2, -6);
+    blk(11, -6, 1.6, 1.6);
     box(7, 1.2, 1.8, 0x2f6d63, 0, 0.8, 4); blk(0, 4, 7, 2);
-    interactables.push({ type: 'info', label: 'Mostrador de la farmacia', pos: new THREE.Vector3(0, 0, 5.8), text: 'Medicinas de otro mundo: jarabe de luna, vendas de seda de araña... Marisol te explica cada frasco con paciencia.' });
+    box(1.2, 0.9, 1, 0x5d4037, 2.6, 1.6, 4);              // libro mayor
+    interactables.push({ type: 'info', label: 'Estante de pociones', pos: new THREE.Vector3(0, 0, -8), text: 'Jarabe de luna para el mareo, polvo de estrella para el sueño y ungüento de fénix para los rasguños. Todo de otro mundo.' });
+    interactables.push({ type: 'info', label: 'Mostrador de la farmacia', pos: new THREE.Vector3(0, 0, 5.8), text: 'Marisol te explica cada frasco con paciencia. "Si te mareas, lo que necesitas es esta poción azul", dice sonriendo.' });
   } else if (key === 'gimnasio') {
     box(11, 0.3, 11, 0xc94f4f, 6, 0.26, -1);
     for (const s of [-1, 1]) { box(11, 0.12, 0.3, 0x263238, 6, 1 + (s + 1) / 2, -1 + s * 5.4); box(0.25, 1, 11, 0x263238, 6 + s * 5.4, 1, -1); }
     blk(6, -1, 0.5, 11); blk(11.4, -1, 0.5, 11);
-    for (let i = 0; i < 3; i++) {
+    // zona de pesas: banco + rack de mancuernas ordenadas
+    for (let i = 0; i < 2; i++) {
       box(2.6, 0.55, 0.9, 0x263238, -10 + i * 3.2, 0.5, -8);
       box(3.4, 0.22, 0.22, 0x11141a, -10 + i * 3.2, 1.15, -8);
       box(0.5, 0.85, 0.5, 0x11141a, -11.5 + i * 3.2, 1.15, -8);
       box(0.5, 0.85, 0.5, 0x11141a, -8.5 + i * 3.2, 1.15, -8);
       blk(-10 + i * 3.2, -8, 3.6, 1);
     }
+    box(5, 1.4, 0.9, 0x37474f, -9, 0.8, -3.5);                       // rack
+    for (let d = 0; d < 5; d++) {
+      const db = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.9, 8), M(0x11141a));
+      db.rotation.z = Math.PI / 2; db.position.set(-10.7 + d * 0.85, 1.65, -3.5); sceneTmp.add(db);
+    }
+    blk(-9, -3.5, 5.2, 1.1);
+    // cintas de correr
+    for (let i = 0; i < 2; i++) {
+      const tm = box(1.6, 0.35, 3.2, 0x263238, -11.5 + i * 2.2, 0.35, 4);
+      tm.rotation.x = -0.08;
+      box(1.5, 0.06, 2.8, 0x11141a, -11.5 + i * 2.2, 0.56, 4);
+      box(1.6, 1.2, 0.3, 0x37474f, -11.5 + i * 2.2, 1, 2.6);
+      glow(1.2, 0.35, 0.08, 0x7fd7ff, -11.5 + i * 2.2, 1.45, 2.66);
+      blk(-11.5 + i * 2.2, 4, 1.8, 3.4);
+    }
+    // saco de boxeo colgado
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 5), M(0x8d6e63));
+    rope.position.set(-2.5, 3.9, 8); sceneTmp.add(rope);
+    const bag = new THREE.Mesh(new THREE.CapsuleGeometry(0.7, 1.6, 6, 10), M(0x6d3b2b));
+    bag.position.set(-2.5, 2.2, 8); sceneTmp.add(bag);
+    blk(-2.5, 8, 1.4, 1.4);
+    const tbag = makeTag('Saco de boxeo', '#ffe9a8'); tbag.scale.set(2.6, 0.6, 1); tbag.position.set(-2.5, 3.9, 8); sceneTmp.add(tbag);
+    interactables.push({ type: 'info', label: 'Saco de boxeo', pos: new THREE.Vector3(-4, 0, 8), text: '¡Bum, bum! Das cinco golpes perfectos. Nuria aplaude desde la puerta: "¡Mañana te apunto a la clase, venga!"' });
+    // espejo de pared
+    const mir = box(8, 2.6, 0.12, 0xbfd4e8, -4, 2.2, -10.6);
+    mir.material = new THREE.MeshPhongMaterial({ color: 0xcfe6f7, shininess: 140 });
+    blk(-4, -10.6, 8, 0.4);
   } else if (key === 'mansion') {
     box(9, 0.08, 7, 0x6b4a2f, -6, 0.25, -4);
     box(4.6, 0.9, 1.7, 0x5d4037, 8, 0.75, -6); box(4.6, 1.3, 0.5, 0x5d4037, 8, 1.1, -6.8);

@@ -19,6 +19,18 @@ tus vecinos.
 4. **Explora** la ciudad: `WASD`/flechas para moverte, `E` para interactuar
    (edificios, tu mansión, las 8 hermanas del hotel y los vecinos).
 
+## Sistema de vida (actual)
+- ⏰ **Reloj y calendario** en pantalla: hora, día de la semana y nº de día.
+- 🌗 **Ciclo día/noche**: un día completo dura 15 min reales (sol, luna, luces de ventanas).
+- 🛏️ **Dormir en tu cama** pasa la noche en ~20 s y amanece al día siguiente.
+- 💼 **Trabajo**: lunes y viernes tienes turno en la *Dulcería La Estrella* (9:00–17:00) → ganas 🪙.
+- 🍳 **Cocina**: usa los fogones de tu mansión y siéntate a **comer** en el comedor.
+- 🛋️ **Siéntate** en el sofá, sillón y sillas.
+- 🚿 **Báñate** en el baño de la mansión.
+- 🧥 **Vestidor**: cambia de ropa (vestido, camiseta, chaqueta, **traje de baño**).
+- 🩱 Para entrar a la **piscina o el jacuzzi** necesitas el traje de baño.
+- 🏠 Puedes **entrar en tu mansión y en las 11 casas de vecinos** (todas con dueño).
+
 ## Mapa de la Ciudad 1
 - **Hotel "La Estrella"** (2 pisos) con 8 huéspedes que son hermanas:
   Zamira, Alomino, Rodolfo, Razamia, Crosomio, Oracia, Hotaru y Hikuari.
