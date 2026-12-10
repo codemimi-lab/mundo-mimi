@@ -1,0 +1,23 @@
+---
+// Página principal: solo sirve el "lienzo" donde Phaser pinta el juego.
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mundo Mimi — sandbox</title>
+    <meta name="description" content="Mundo Mimi: juego sandbox de mundo abierto. Sobrevive a la tormenta, elige tu ciudad y empieza una nueva vida." />
+    <style is-global>
+      html, body { margin: 0; padding: 0; background: #0d1322; height: 100%; }
+      #game-root { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
+    </style>
+  </head>
+  <body>
+    <div id="game-root"></div>
+    <script>
+      import { startGame } from '../game/main.js';
+      startGame();
+    </script>
+  </body>
+</html>
