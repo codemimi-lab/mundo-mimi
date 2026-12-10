@@ -2,6 +2,7 @@
 import { App } from './main.js';
 import { GameState, CITIES } from '../game/data.js';
 import { HAIR_3D, GENDER_HAIRS, HAIR_COLORS, FACES_3D, OUTFITS_3D, GENDER_OUTFITS, OUTFIT_COLORS } from './doll.js';
+import { narrar, narradorDisponible } from './narrator.js';
 
 const ROPA_HEX = OUTFIT_COLORS;
 
@@ -110,18 +111,24 @@ export class UI {
       `Esta es la historia de ${GameState.name}.`,
       'Una noche, el cielo se oscureció de golpe...',
       'El viento aullaba. La lluvia caía sin parar.',
-      '⚡ ¡CRACK! Un rayo partió la noche en dos.',
+      '¡CRACK! Un rayo partió la noche en dos.',
       'La tormenta era brutal... y tu hogar se derrumbó.',
       'Al amanecer, solo quedaban escombros.',
       'Pero no todo está perdido: puedes empezar de nuevo.',
     ];
     let i = 0;
     txt.textContent = lines[0];
+    narrar(lines[0]);
+    const aviso = this.root.querySelector('#storm-narrador');
+    if (aviso) aviso.textContent = narradorDisponible()
+      ? '🔊 El narrador está leyendo… (pulsa N para silenciar)'
+      : '🔇 Este navegador no tiene voces en español todavía';
     clearInterval(this._st);
     this._st = setInterval(() => {
       i++; if (i >= lines.length) { clearInterval(this._st); this.root.querySelector('#storm-next').style.display = 'inline-block'; return; }
       txt.textContent = lines[i];
-    }, 1700);
+      narrar(lines[i]);
+    }, 3800);
   }
 
   // ---------- ELIGIUDAD ----------

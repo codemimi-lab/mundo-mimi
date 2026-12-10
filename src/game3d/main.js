@@ -3,6 +3,7 @@ import { makeDoll, makeTag, makeBubble, GENDER_HAIRS, OUTFITS_3D, HAIR_COLORS, G
 import { buildWorld, buildHotelFloor, buildSimpleInterior, buildHouseInterior, buildMansionInterior } from './world.js';
 import { GameState, CITIES, HERMANAS, VECINOS, DULCERA, SALUDOS_VECINO, CASAS, JUEGO, PLATOS, RESPUESTAS, RESPUESTAS_FALLBACK } from '../game/data.js';
 import { initAudio, startMusic, sfx, toggleMute } from './sound.js';
+import { toggleNarrador } from './narrator.js';
 
 const ROPA_IDX = (o) => Math.max(0, OUTFITS_3D.indexOf(o));
 
@@ -57,6 +58,7 @@ export class App {
       if (e.code === 'Escape') { cerrarDialogo(); cerrarVestidor(); }
       if (e.code === 'KeyV') this.cambiarVista();
       if (e.code === 'KeyT') { e.preventDefault(); abrirChat(this); }
+      if (e.code === 'KeyN') { const s = toggleNarrador(); toast(s ? '🔇 Narrador callado' : '🔊 Narrador activo', 1800); }
       if (e.code === 'KeyM') { const m = toggleMute(); toast(m ? '🔇 Sin sonido' : '🔊 Sonido activado', 1500); }
     });
     addEventListener('keyup', (e) => { this.keys[e.code] = false; });
@@ -163,11 +165,13 @@ export class App {
       casas: CASAS,
     });
     this.swims = this.data.swim || [];
+    this.trafico = this.data.coches || [];
+    this.enVeh = null;
     document.getElementById('hud-city').textContent = '🏙️ ' + CITIES[GameState.city].name;
     this.collectAnims();
     const sp = exitPos || this.data.spawn;
     this.addPlayer({ x: sp.x, z: sp.z, yaw: sp.yaw ?? Math.PI });
-    this.azim = 0; this.pitch = 0.5; this.dist = 13; // mira hacia la avenida
+    this.azim = 0; this.pitch = 0.62; this.dist = 8.5; // cámara cercana tras el personaje
   }
 
   loadInterior(key, from) {
@@ -192,6 +196,8 @@ export class App {
     }
     this.currentKey = key;
     this.swims = []; // en interiores no hay piscinas (la de la mansión se ve desde el patio)
+    this.trafico = [];
+    if (this.enVeh) { this.enVeh = null; this.player.visible = true; }
     this.addPlayer(this.data.spawn);
     this.collectAnims();
     // cámara de interior: baja (para no atravesar el techo) y detrás del personaje
@@ -214,11 +220,15 @@ export class App {
   async pulsarE() {
     if (this.state !== 'city' && this.state !== 'interior') return;
     if (this.chatAbierto || this.puertaAbriendose) return;
+    if (this.enVeh) { this.bajarse(); return; } // E baja del vehículo
     if (document.getElementById('wardrobe')?.style.display === 'flex') { cerrarVestidor(); return; }
     if (dialogoAbierto()) { cerrarDialogo(); return; }
     const t = this.cerca();
     if (!t) return;
     switch (t.type) {
+      case 'vehiculo':
+        this.subirse(t);
+        break;
       case 'door':
         if (t.key === 'dulceria' && this.esTurno()) { this.irTrabajo(); break; }
         sfx.abrir(); if (t.abrir) t.abrir();
@@ -331,6 +341,60 @@ export class App {
     abrirDialogo('Tu turno', '¡Turno completado! +' + JUEGO.sueldo + ' 🪙 (tienes ' + GameState.coins + '). Todo lleno de azúcar: date una ducha cuando llegues a casa.');
   }
 
+  // ---------- VEHÍCULOS ----------
+  subirse(t) {
+    sfx.abrir();
+    this.enVeh = { mesh: t.veh.mesh, st: t.veh.stats, v: 0, head: t.veh.mesh.rotation.y, nombre: t.veh.nombre };
+    this.player.visible = false;
+    this.sentado = null;
+    toast(`${t.veh.stats.icono} ¡A rodar! WASD para conducir · E para bajar`, 2500);
+  }
+
+  bajarse() {
+    const m = this.enVeh.mesh;
+    this.enVeh = null;
+    this.player.visible = true;
+    this.player.position.set(m.position.x, 0, m.position.z + 3.2);
+    sfx.click();
+  }
+
+  conducir(dt) {
+    const k = this.keys, ev = this.enVeh, st = ev.st, m = ev.mesh;
+    if (k.KeyW || k.ArrowUp) ev.v += st.acc * dt;
+    else if (k.KeyS || k.ArrowDown) ev.v -= st.acc * 0.7 * dt;
+    ev.v *= (1 - 0.55 * dt);
+    ev.v = Math.max(st.rev, Math.min(st.max, ev.v));
+    if (Math.abs(ev.v) < 0.05) ev.v = 0;
+    const giro = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
+    const factor = Math.max(-1, Math.min(1, ev.v / 5));
+    ev.head += giro * st.giro * dt * factor;
+    const fx = Math.cos(ev.head), fz = -Math.sin(ev.head);
+    const col = (x, z) => this.data.colliders.some(c =>
+      x > c.minX - st.radio && x < c.maxX + st.radio && z > c.minZ - st.radio && z < c.maxZ + st.radio);
+    const nx = m.position.x + fx * ev.v * dt, nz = m.position.z + fz * ev.v * dt;
+    if (!col(nx, nz)) { m.position.x = nx; m.position.z = nz; }
+    else if (!col(nx, m.position.z)) { m.position.x = nx; ev.v *= 0.3; }
+    else if (!col(m.position.x, nz)) { m.position.z = nz; ev.v *= 0.3; }
+    else { ev.v *= -0.3; sfx.error(); }
+    m.rotation.y = ev.head;
+    m.rotation.z = st.inclina ? -giro * Math.min(1, Math.abs(ev.v) / 6) * 0.3 : 0;
+  }
+
+  animarTrafico(dt) {
+    for (const c of this.trafico || []) {
+      const p = c.mesh.position;
+      if (c.eje === 'x') {
+        p.x += c.dir * c.vel * dt;
+        if (c.dir > 0 && p.x > c.max) p.x = c.min;
+        else if (c.dir < 0 && p.x < c.min) p.x = c.max;
+      } else {
+        p.z += c.dir * c.vel * dt;
+        if (p.z > c.max) p.z = c.min;
+        else if (p.z < c.min) p.z = c.max;
+      }
+    }
+  }
+
   cambiarRopa(outfitIdx, colorIdx) {
     GameState.player.outfit = outfitIdx;
     GameState.player.color = colorIdx;
@@ -414,6 +478,7 @@ export class App {
 
   mover(dt) {
     if (dialogoAbierto() || this.chatAbierto || this.puertaAbriendose) return;
+    if (this.enVeh) { this.conducir(dt); return; } // al volante: manda el vehículo
     if (this.sentado) { this.player.position.y = 0.58; return; } // sentado: E para levantarse
     const k = this.keys;
     let ix = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
@@ -517,8 +582,9 @@ export class App {
     sfx.click();
     const nombres = ['🎥 Tercera persona', '🛸 Vista aérea (estratégica)', '👁 Primera persona'];
     toast(nombres[this.vista] + ' — pulsa V para cambiar', 2200);
-    if (this.vista === 1) { this.dist = 18; this.pitch = 1.15; }
-    else if (this.vista === 0) { this.dist = 13; this.pitch = 0.5; }
+    if (this.vista === 1) { this.dist = 22; }
+    else if (this.vista === 0) { this.dist = this.state === 'interior' ? 6.5 : 8.5; this.pitch = 0.62; }
+    this.camara();
   }
 
   camara() {

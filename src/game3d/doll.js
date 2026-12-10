@@ -11,10 +11,10 @@ export const HAIR_COLORS = [
   { n: 'rubio', c: 0xd9a441 }, { n: 'pelirrojo', c: 0xb5533c },
 ];
 export const FACES_3D = ['feliz', 'seria', 'pícara', 'sorprendida'];
-export const OUTFITS_3D = ['vestido', 'camiseta', 'chaqueta', 'traje de baño'];
-export const GENDER_OUTFITS = { chica: [0, 1, 2], chico: [1, 2] };
+export const OUTFITS_3D = ['vestido', 'camiseta', 'chaqueta', 'traje de baño', 'sudadera', 'uniforme', 'pijama', 'esmoquin'];
+export const GENDER_OUTFITS = { chica: [0, 1, 2, 4, 5, 6, 7], chico: [1, 2, 4, 5, 6, 7] };
 // En el vestidor sí se puede poner TODO, incluido el traje de baño (3)
-export const CLOSET_OUTFITS = { chica: [0, 1, 2, 3], chico: [1, 2, 3] };
+export const CLOSET_OUTFITS = { chica: [0, 1, 2, 3, 4, 5, 6, 7], chico: [1, 2, 3, 4, 5, 6, 7] };
 // Paleta de color de ropa (índices 0..n). Se comparte entre el taller y la escena.
 export const OUTFIT_COLORS = [0x4fc3f7, 0xef5350, 0x66bb6a, 0xffb74d, 0xab47bc, 0xf06292, 0x26c6da, 0xffee58];
 
@@ -50,6 +50,36 @@ export function makeDoll(opts = {}) {
     const top = new THREE.Mesh(new THREE.BoxGeometry(flaca ? 0.46 : 0.6, 0.45, 0.38), M(o.outfitColor));
     top.position.y = 1.0;
     g.add(skirt, top);
+  } else if (ropa === 'sudadera') {
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(flaca ? 0.56 : 0.7, 0.85, 0.46), M(o.outfitColor));
+    torso.position.y = 0.87; g.add(torso);
+    const capucha = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.34, 0.3), M(o.outfitColor));
+    capucha.position.set(0, 1.3, -0.3); g.add(capucha);
+    const bolsillo = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.24, 0.06), M(0x000000));
+    bolsillo.material = new THREE.MeshLambertMaterial({ color: 0x000000, transparent: true, opacity: 0.18 });
+    bolsillo.position.set(0, 0.7, 0.25); g.add(bolsillo);
+  } else if (ropa === 'uniforme') {
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(flaca ? 0.5 : 0.62, 0.8, 0.4), M(0xf1f2f6));
+    torso.position.y = 0.85; g.add(torso);
+    const corbata = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.55, 0.06), M(o.outfitColor));
+    corbata.position.set(0, 0.92, 0.22); g.add(corbata);
+    if (flaca) { const falda = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.34, 0.5), M(0x2b3446)); falda.position.y = 0.6; g.add(falda); }
+  } else if (ropa === 'pijama') {
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(flaca ? 0.54 : 0.66, 0.82, 0.42), M(o.outfitColor));
+    torso.position.y = 0.86; g.add(torso);
+    legs.material = M(o.outfitColor);                       // pantalón a juego
+    const boton = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.5, 0.05), M(0xffffff));
+    boton.position.set(0, 0.88, 0.23); g.add(boton);
+    const gorro = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.22, 0.5), M(o.outfitColor));
+    gorro.position.set(0, 1.52, -0.05); g.add(gorro);       // gorro de dormir
+  } else if (ropa === 'esmoquin') {
+    const chaq = new THREE.Mesh(new THREE.BoxGeometry(flaca ? 0.56 : 0.7, 0.84, 0.46), M(0x171d29));
+    chaq.position.y = 0.87; g.add(chaq);
+    const camisa = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.8, 0.06), M(0xf7f8fb));
+    camisa.position.set(0, 0.87, 0.24); g.add(camisa);
+    const pajarita = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.08), M(o.outfitColor));
+    pajarita.position.set(0, 1.24, 0.22); g.add(pajarita);
+    legs.material = M(0x171d29);
   } else {
     const torso = new THREE.Mesh(new THREE.BoxGeometry(flaca ? 0.5 : 0.66, 0.8, 0.4), M(o.outfitColor));
     torso.position.y = 0.85;
@@ -61,8 +91,8 @@ export function makeDoll(opts = {}) {
     }
   }
 
-  // brazos (con traje de baño van al aire, color piel)
-  const armC = ropa === 'traje de baño' ? SKIN : o.outfitColor;
+  // brazos (traje de baño: piel · esmoquin: negro · uniforme: blanco · resto: color de ropa)
+  const armC = ropa === 'traje de baño' ? SKIN : ropa === 'esmoquin' ? 0x171d29 : ropa === 'uniforme' ? 0xf1f2f6 : o.outfitColor;
   const bw = flaca ? 0.14 : 0.17;
   const armL = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.62, bw), M(armC));
   armL.position.set(-(flaca ? 0.34 : 0.42), 0.95, 0);

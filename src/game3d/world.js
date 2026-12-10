@@ -122,6 +122,66 @@ function patio(x, zFrente, w, depth, opts = {}) {
 }
 
 // ============================================================
+// VEHÍCULOS low-poly (morro hacia +x)
+// ============================================================
+function ruedas(g, pares, r, ancho) {
+  const llantas = [];
+  for (const [wx, wz] of pares) {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, ancho, 10), M(0x14181e));
+    w.rotation.x = Math.PI / 2; w.position.set(wx, r, wz); g.add(w); llantas.push(w);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.45, r * 0.45, ancho + 0.03, 8), M(0xb9b2a4));
+    hub.rotation.x = Math.PI / 2; hub.position.set(wx, r, wz); g.add(hub);
+  }
+  return llantas;
+}
+
+export function makeCoche(color) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.85, 1.9), M(color)); body.position.y = 0.62; g.add(body);
+  const capot = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.3, 1.8), M(color)); capot.position.set(1.55, 0.95, 0); g.add(capot);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.75, 1.72), M(color)); cabin.position.set(-0.45, 1.35, 0); g.add(cabin);
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.52, 1.76), new THREE.MeshBasicMaterial({ color: 0x1c2a3c }));
+  glass.position.set(-0.45, 1.42, 0); g.add(glass);
+  const llantas = ruedas(g, [[1.35, 0.98], [1.35, -0.98], [-1.35, 0.98], [-1.35, -0.98]], 0.42, 0.3);
+  for (const hz of [0.6, -0.6]) {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.42), new THREE.MeshBasicMaterial({ color: 0xfff3c4 }));
+    hl.position.set(2.22, 0.7, hz); g.add(hl);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.2, 0.4), new THREE.MeshBasicMaterial({ color: 0xff4d3d }));
+    tl.position.set(-2.22, 0.7, hz); g.add(tl);
+  }
+  g.userData.llantas = llantas;
+  return g;
+}
+
+export function makeMoto(color) {
+  const g = new THREE.Group();
+  const llantas = ruedas(g, [[1.0, 0], [-1.0, 0]], 0.46, 0.22);
+  const cuadro = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.4, 0.5), M(color)); cuadro.position.y = 0.78; g.add(cuadro);
+  const Deposito = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.42, 0.56), M(color)); Deposito.position.set(0.35, 1.1, 0); g.add(Deposito);
+  const sad = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.18, 0.44), M(0x1c2128)); sad.position.set(-0.55, 1.06, 0); g.add(sad);
+  const man = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.8, 0.09), M(0x37474f)); man.position.set(0.98, 1.15, 0); g.add(man);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.9), M(0x37474f)); bar.position.set(1.05, 1.5, 0); g.add(bar);
+  const faro = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff3c4 }));
+  faro.position.set(1.06, 1.35, 0); g.add(faro);
+  g.userData.llantas = llantas;
+  return g;
+}
+
+export function makeBici(color) {
+  const g = new THREE.Group();
+  const llantas = ruedas(g, [[0.85, 0], [-0.85, 0]], 0.42, 0.1);
+  const t1 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.09, 0.09), M(color)); t1.position.set(0.15, 0.72, 0); t1.rotation.z = 0.1; g.add(t1);
+  const t2 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.09, 0.09), M(color)); t2.position.set(-0.35, 0.62, 0); t2.rotation.z = -0.55; g.add(t2);
+  const t3 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.09, 0.09), M(color)); t3.position.set(0.1, 0.5, 0); t3.rotation.z = 0.62; g.add(t3);
+  const sillon = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.1, 0.22), M(0x1c2128)); sillon.position.set(-0.38, 1.0, 0); g.add(sillon);
+  const pot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.75, 0.09), M(color)); pot.position.set(0.78, 0.95, 0); pot.rotation.z = -0.22; g.add(pot);
+  const man3 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.62), M(0x37474f)); man3.position.set(0.92, 1.28, 0); g.add(man3);
+  const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.06), M(0x37474f)); pedal.position.set(0, 0.48, 0.16); g.add(pedal);
+  g.userData.llantas = llantas;
+  return g;
+}
+
+// ============================================================
 // EDIFICIO URBANO realista (baja comercial + pisos + azotea)
 // ============================================================
 function edificioReal(x, z, w, h, d, opts) {
@@ -439,6 +499,47 @@ export function buildCity(scene, cityIdx, opts) {
     interactables.push({ type: 'info', label: 'Estatua del Gran Arquero', pos: new THREE.Vector3(-104, 0, 32), text: 'La leyenda dice que el Gran Arquero protegió esta ciudad con su última flecha. Nunca falla un deseo hecho frente a ella.' });
   }
 
+  // ---------- COCHES DE TRÁFICO (circulan por la avenida y calles) ----------
+  const mansionX = -16;                       // centro de tu mansión (surXs[3])
+  const COCHE_COL = [0xef5350, 0x42a5f5, 0xfdd835, 0x66bb6a, 0xab47bc, 0xff7043, 0x26c6da, 0xec407a];
+  const cochesTrafico = [];
+  for (let i = 0; i < 5; i++) {
+    const sentido = i % 2 === 0 ? 1 : -1;
+    const carril = sentido === 1 ? 1.1 : -5.1;
+    const c = (i === 2 ? makeMoto : makeCoche)(COCHE_COL[i % COCHE_COL.length]);
+    c.position.set(-210 + i * 84, 0, carril);
+    if (sentido === -1) c.rotation.y = Math.PI;
+    scene.add(c);
+    cochesTrafico.push({ mesh: c, eje: 'x', dir: sentido, vel: 8 + (i % 3) * 3.5, min: -128, max: 128 });
+  }
+  for (let i = 0; i < 2; i++) {                                   // calles verticales
+    const xi = i === 0 ? -84 : 84;
+    const dir = i === 0 ? 1 : -1;
+    const c = makeCoche(COCHE_COL[(i + 5) % COCHE_COL.length]);
+    c.rotation.y = dir === 1 ? -Math.PI / 2 : Math.PI / 2;         // hacia +z / -z
+    c.position.set(xi + dir * -1.5, 0, -30 + i * 40);
+    scene.add(c);
+    cochesTrafico.push({ mesh: c, eje: 'z', dir, vel: 7 + i * 3, min: -58, max: 66 });
+  }
+  // ---------- TU GARAJE: coche, moto y bici frente a la mansión ----------
+  const vehiculos = [];
+  const auto = makeCoche(0xffd97a); auto.position.set(mansionX + 13, 0, 67); scene.add(auto);
+  const moto = makeMoto(0xe53935); moto.position.set(mansionX + 20, 0, 67); scene.add(moto);
+  const bici = makeBici(0x26c6da); bici.position.set(mansionX + 24.5, 0, 67.5); scene.add(bici);
+  const vStats = {
+    coche: { max: 13, rev: -5, acc: 9, giro: 1.7, radio: 1.5, icono: '🚗' },
+    moto: { max: 18, rev: -4, acc: 12, giro: 2.2, radio: 1.0, icono: '🏍️', inclina: true },
+    bici: { max: 6.5, rev: -2.5, acc: 5, giro: 2.6, radio: 0.7, icono: '🚲', inclina: true },
+  };
+  const vehTag = (mesh, txt) => { const t = makeTag(txt, '#ffe9a8'); t.scale.set(3, 0.7, 1); t.position.set(0, 2.6, 0); mesh.add(t); };
+  vehTag(auto, 'TU COCHE'); vehTag(moto, 'TU MOTO'); vehTag(bici, 'TU BICI');
+  vehiculos.push({ mesh: auto, tipo: 'coche', stats: vStats.coche, nombre: 'tu coche 🚗' });
+  vehiculos.push({ mesh: moto, tipo: 'moto', stats: vStats.moto, nombre: 'tu moto 🏍️' });
+  vehiculos.push({ mesh: bici, tipo: 'bici', stats: vStats.bici, nombre: 'tu bici 🚲' });
+  for (const v of vehiculos) {
+    interactables.push({ type: 'vehiculo', label: 'Subir a ' + v.nombre, pos: new THREE.Vector3(v.mesh.position.x, 0, v.mesh.position.z - 2.4), veh: v });
+  }
+
   // ---------- ÁRBOLES ----------
   const rand = mulberry32(cityIdx * 7 + 23);
   const blocked = (x, z) => {
@@ -477,7 +578,7 @@ export function buildCity(scene, cityIdx, opts) {
     blk(0, -99, 240, 1.2); blk(0, 99, 240, 1.2); blk(-119.4, 0, 1.2, 200); blk(119.4, 0, 1.2, 200);
   }
 
-  return { colliders, interactables, neighbors, swim, spawn: { x: -40, z: 13, yaw: Math.PI } };
+  return { colliders, interactables, neighbors, swim, cochesTrafico, vehiculos, spawn: { x: -40, z: 13, yaw: Math.PI } };
 }
 
 // ============================================================
@@ -502,6 +603,8 @@ export function buildWorld(scene, chosenIdx, opts) {
   const interactables = [];
   const neighbors = [];
   const swim = [];   // zonas de agua transitables (piscinas) en coords de mundo
+  const coches = []; // tráfico rodando (sigue en coords locales de su ciudad)
+  const vehiculos = []; // utilizables por el jugador (en coords de mundo)
   const blkW = (x, z, w, d) => colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
 
   // campo entre ciudades: árboles, colinas, granjas sueltas
@@ -556,6 +659,16 @@ export function buildWorld(scene, chosenIdx, opts) {
     colliders.push(...d.colliders);
     interactables.push(...d.interactables);
     neighbors.push(...d.neighbors);
+    coches.push(...d.cochesTrafico);
+    // los vehículos del jugador pasan al nivel del mundo (coordenadas absolutas)
+    for (const v of d.vehiculos) {
+      g.remove(v.mesh);
+      scene.add(v.mesh);
+      v.mesh.position.x += off;
+      const it = d.interactables.find(t => t.veh === v);
+      if (it) it.pos.set(v.mesh.position.x, 0, v.mesh.position.z - 2.4);
+      vehiculos.push(v);
+    }
 
     // cartel de BIENVENIDA al borde sur de cada ciudad (se ve desde la calle)
     const pue = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 2.8, 7), new THREE.MeshLambertMaterial({ color: 0x6d4c2f }));
@@ -573,7 +686,7 @@ export function buildWorld(scene, chosenIdx, opts) {
   // límites del mundo abierto
   blkW(0, -420, 1500, 2); blkW(0, 420, 1500, 2); blkW(-740, 0, 2, 900); blkW(740, 0, 2, 900);
 
-  return { colliders, interactables, neighbors, swim, spawn, cityCenters: SLOT, names };
+  return { colliders, interactables, neighbors, swim, coches, vehiculos, spawn, cityCenters: SLOT, names };
 }
 
 // ============================================================
