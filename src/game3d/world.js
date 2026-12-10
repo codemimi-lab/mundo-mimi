@@ -226,7 +226,7 @@ function edificioReal(x, z, w, h, d, opts) {
   chimenea(x + w / 2 - 2, h + 0.5, z - d / 4);
   const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 2.2, 5), M(0x445060));
   ant.position.set(x, h + 1.6, z); sceneTmp.add(ant);
-  return fz;
+  return leaf;
 }
 
 // ============================================================
@@ -347,7 +347,7 @@ function casaReal(x, z, w, h, d, wall, roofC, opts = {}) {
   }
   box(0.15, 1.0, 0.15, 0x444a55, x + w * 0.58, 0.7, fz + 5);
   box(0.44, 0.36, 0.3, 0xc0392b, x + w * 0.58, 1.25, fz + 5);
-  return fz;
+  return leaf;
 }
 
 // ============================================================
@@ -406,7 +406,7 @@ export function buildCity(scene, cityIdx, opts) {
   // ---------- SOLERA NORTE: edificios y casas ALTERNADOS ----------
   const DOORZ_N = -21 + 9;   // frente norte (z de la calle -15); fachadas miran a +z hacia la avenida
   const hotel = { x: -96, w: 26, d: 18, h: 9.6 };
-  const tHotel = { type: 'door', key: 'hotel-lobby', label: 'Entrar al Hotel "La Estrella"', pos: new THREE.Vector3(hotel.x, 0, -19.4),
+  const tHotel = { type: 'door', key: 'hotel-lobby', label: 'Entrar al Hotel "La Estrella"', pos: new THREE.Vector3(hotel.x + hotel.w * 0.3, 0, -19.2),
     info: 'Hotel de 2 pisos con 8 habitaciones (una por hermana). Planta baja: recepción y 4 cuartos. Sube las escaleras para las otras 4.' };
   edificioReal(hotel.x, -30, hotel.w, hotel.h, hotel.d, { wall: 0xd98ca6, trim: 0x8e4a63, floors: 2, name: 'Hotel La Estrella', awning: 0xb71c1c, onPuerta: (l) => { tHotel.abrir = () => l.abrir(); } });
   blk(hotel.x, -30, hotel.w + 1, hotel.d + 1);
@@ -414,34 +414,34 @@ export function buildCity(scene, cityIdx, opts) {
 
   let hC0 = casaReal(-66, -30, 12, 8.5, 11, 0xc9b8a3, 0x6d4037); patio(-66, -24.2, 15, 10, { colliders });
   blk(-66, -30, 12.5, 11.5);
-  interactables.push({ type: 'door', key: 'casa-0', label: 'Entrar a casa de ' + ((opts.casas || [])[0]?.name || 'la familia'), pos: new THREE.Vector3(-66, 0, -17.5), info: 'Una casa del barrio con su patio.', abrir: () => hC0.abrir() });
+  interactables.push({ type: 'door', key: 'casa-0', label: 'Entrar a casa de ' + ((opts.casas || [])[0]?.name || 'la familia'), pos: new THREE.Vector3(-66, 0, -22.6), info: 'Una casa del barrio con su patio.', abrir: () => hC0.abrir() });
 
   const dulce = { x: -36, w: 18, d: 16, h: 14 };
   const hDulce = edificioReal(dulce.x, -30, dulce.w, dulce.h, dulce.d, { wall: 0xffc9e3, trim: 0xd1567f, floors: 3, name: 'Dulcería', awning: 0xef5350, shopTint: 0xffd9e8 });
   blk(dulce.x, -30, dulce.w + 1, dulce.d + 1);
-  interactables.push({ type: 'door', key: 'dulceria', label: 'Entrar a la Dulcería', pos: new THREE.Vector3(dulce.x, 0, -21.4), info: 'Tienda de dulces de 3 pisos: caramelos, chocolates y nubes de azúcar.', abrir: () => hDulce.abrir() });
+  interactables.push({ type: 'door', key: 'dulceria', label: 'Entrar a la Dulcería', pos: new THREE.Vector3(dulce.x + dulce.w * 0.3, 0, -20.4), info: 'Tienda de dulces de 3 pisos: caramelos, chocolates y nubes de azúcar.', abrir: () => hDulce.abrir() });
 
   let hC1 = casaReal(-6, -30, 12, 8.5, 11, 0xa3b8c9, 0x4a617c); patio(-6, -24.2, 15, 10, { colliders });
   blk(-6, -30, 12.5, 11.5);
-  interactables.push({ type: 'door', key: 'casa-1', label: 'Entrar a casa de ' + ((opts.casas || [])[1]?.name || 'la familia'), pos: new THREE.Vector3(-6, 0, -21), info: 'Una casa del barrio con su patio.', abrir: () => hC1.abrir() });
+  interactables.push({ type: 'door', key: 'casa-1', label: 'Entrar a casa de ' + ((opts.casas || [])[1]?.name || 'la familia'), pos: new THREE.Vector3(-6, 0, -22.6), info: 'Una casa del barrio con su patio.', abrir: () => hC1.abrir() });
 
   const farma = { x: 24, w: 22, d: 16, h: 9.8 };
   const hFarma = edificioReal(farma.x, -30, farma.w, farma.h, farma.d, { wall: 0x9ad1c8, trim: 0x2f6d63, floors: 2, name: 'Farmacia de Otro Mundo', awning: 0x2e7d32, shopTint: 0xc8f0e8 });
   blk(farma.x, -30, farma.w + 1, farma.d + 1);
-  interactables.push({ type: 'door', key: 'farmacia', label: 'Entrar a la Farmacia', pos: new THREE.Vector3(farma.x, 0, -21.4), info: 'Pociones, hierbas imposibles y medicinas de otro mundo.', abrir: () => hFarma.abrir() });
+  interactables.push({ type: 'door', key: 'farmacia', label: 'Entrar a la Farmacia', pos: new THREE.Vector3(farma.x + farma.w * 0.3, 0, -20.4), info: 'Pociones, hierbas imposibles y medicinas de otro mundo.', abrir: () => hFarma.abrir() });
 
   let hC2 = casaReal(52, -30, 12, 8.5, 11, 0xc9a3a3, 0x8a4a4a); patio(52, -24.2, 15, 10, { colliders });
   blk(52, -30, 12.5, 11.5);
-  interactables.push({ type: 'door', key: 'casa-2', label: 'Entrar a casa de ' + ((opts.casas || [])[2]?.name || 'la familia'), pos: new THREE.Vector3(52, 0, -21), info: 'Una casa del barrio con su patio.', abrir: () => hC2.abrir() });
+  interactables.push({ type: 'door', key: 'casa-2', label: 'Entrar a casa de ' + ((opts.casas || [])[2]?.name || 'la familia'), pos: new THREE.Vector3(52, 0, -22.6), info: 'Una casa del barrio con su patio.', abrir: () => hC2.abrir() });
 
   const gym = { x: 78, w: 22, d: 18, h: 9.6 };
   const hGym = edificioReal(gym.x, -30, gym.w, gym.h, gym.d, { wall: 0xb0b7c4, trim: 0x5b6472, floors: 2, name: 'Gimnasio', awning: 0xef8c3a });
   blk(gym.x, -30, gym.w + 1, gym.d + 1);
-  interactables.push({ type: 'door', key: 'gimnasio', label: 'Entrar al Gimnasio', pos: new THREE.Vector3(gym.x, 0, -19.4), info: 'Gimnasio de 2 pisos: pesas, ring y clases.', abrir: () => hGym.abrir() });
+  interactables.push({ type: 'door', key: 'gimnasio', label: 'Entrar al Gimnasio', pos: new THREE.Vector3(gym.x + gym.w * 0.3, 0, -19.2), info: 'Gimnasio de 2 pisos: pesas, ring y clases.', abrir: () => hGym.abrir() });
 
   let hC3 = casaReal(104, -30, 12, 8.5, 11, 0xb0c9a3, 0x4f7a44); patio(104, -24.2, 15, 10, { colliders });
   blk(104, -30, 12.5, 11.5);
-  interactables.push({ type: 'door', key: 'casa-3', label: 'Entrar a casa de ' + ((opts.casas || [])[3]?.name || 'la familia'), pos: new THREE.Vector3(104, 0, -21), info: 'Una casa del barrio con su patio.', abrir: () => hC3.abrir() });
+  interactables.push({ type: 'door', key: 'casa-3', label: 'Entrar a casa de ' + ((opts.casas || [])[3]?.name || 'la familia'), pos: new THREE.Vector3(104, 0, -22.6), info: 'Una casa del barrio con su patio.', abrir: () => hC3.abrir() });
 
   // ---------- SOLERA SUR: casas + TU mansión en el medio ----------
   const southXs = [-88, -64, -40, -16, 8, 32, 56, 80];
@@ -459,7 +459,7 @@ export function buildCity(scene, cityIdx, opts) {
       swim.push({ x: sx - 1.5, z: 57, w: 9, d: 6, feet: 0.5, pool: true });      // ¡piscina!
       swim.push({ x: sx + 6.7, z: 58, w: 2.9, d: 2.9, feet: 0.45 });              // jacuzzi
       blk(sx - 2.5, 52.8, 4.4, 1.2);       // rocas de la cascada
-      interactables.push({ type: 'door', key: 'mansion', label: 'Entrar a tu mansión', pos: new THREE.Vector3(sx, 0, 53.2), abrir: () => hMan.abrir(),
+      interactables.push({ type: 'door', key: 'mansion', label: 'Entrar a tu mansión', pos: new THREE.Vector3(sx, 0, 49.4), abrir: () => hMan.abrir(),
         info: '¡Tu mansión de madera! Patio con piscina y cascada, jacuzzi, 3 habitaciones con baño y vestidor, sala de juegos, 2 cocinas, 3 comedores, 4 salas de estar y 4 pisos para invitados.' });
     } else {
       const ci = casaN++;

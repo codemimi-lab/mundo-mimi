@@ -208,7 +208,7 @@ export class App {
   // ---------- interacción ----------
   cerca() {
     if (!this.player) return null;
-    let best = null, bd = 3.4;
+    let best = null, bd = 4.3;
     for (const t of this.data.interactables) {
       const p = t.pos, dx = p.x - this.player.position.x, dz = p.z - this.player.position.z;
       const d = Math.hypot(dx, dz);
@@ -231,7 +231,7 @@ export class App {
         break;
       case 'door':
         if (t.key === 'dulceria' && this.esTurno()) { this.irTrabajo(); break; }
-        sfx.abrir(); if (t.abrir) t.abrir();
+        sfx.abrir(); try { t.abrir && t.abrir(); } catch (e) { console.warn('puerta:', e); }
         this.exitReturn = { x: t.pos.x, z: t.pos.z + 3 };
         this.puertaAbriendose = true;
         await new Promise(r => setTimeout(r, 480)); // dejamos que la puerta se abra
@@ -269,7 +269,7 @@ export class App {
       case 'duchar': sfx.agua(); GameState.limpio = true; abrirDialogo('Baño', '¡Qué frescor! Acabas de ducharte. Ahora hueles a limpio. 🚿'); break;
       case 'ropa': sfx.abrir(); abrirVestidor(this); break;
       case 'exit':
-        sfx.abrir(); if (t.abrir) t.abrir();
+        sfx.abrir(); try { t.abrir && t.abrir(); } catch (e) { console.warn('puerta:', e); }
         this.puertaAbriendose = true;
         await new Promise(r => setTimeout(r, 480));
         this.puertaAbriendose = false;
