@@ -93,6 +93,13 @@
       #dlg .c { margin-top:12px; color:#8ba0c4; font-size:13px; }
 
       .storm-h1 { font-size:44px; }
+
+      /* chat */
+      #chat { position:fixed; left:18px; bottom:70px; z-index:5; width:360px; background:rgba(10,14,24,.88); border:1px solid #2f4670; border-radius:14px; padding:12px; flex-direction:column; gap:8px; }
+      #chat-log { max-height:180px; overflow:auto; font-size:13.5px; line-height:1.5; color:#cfe3ff; display:flex; flex-direction:column; gap:4px; }
+      #chat-log b { color:var(--gold); }
+      .chatrow { display:flex; gap:8px; align-items:center; }
+      .chatrow input { flex:1; font-size:14px; padding:8px 10px; border-radius:10px; border:1px solid #34507f; background:#0f1830; color:#fff; }
     </style>
   </head>
   <body data-screen="none" data-ui="create">
@@ -140,8 +147,14 @@
     <div id="scr-game" class="screen hidden" style="padding:0">
       <div id="hud-where"></div>
     </div>
-    <div id="hud-ctrl">WASD/flechas: caminar · ratón: girar cámara · rueda: zoom · E: interactuar · ESC: cerrar</div>
+    <div id="hud-ctrl">WASD/flechas: andar · clic izq: ir al puntero · clic der: girar · rueda: zoom · <b>V</b> vistas · <b>T</b> charlar · E: usar · M: sonido</div>
     <div id="hud-hint"></div>
+
+    <!-- chat con aldeanos -->
+    <div id="chat" style="display:none">
+      <div id="chat-log"></div>
+      <div class="chatrow"><span>💬</span><input id="chat-input" maxlength="90" placeholder="Escribe y pulsa ENTER (ESC cierra)" /></div>
+    </div>
 
     <!-- barra de acción (cocinar / trabajar) -->
     <div id="action" style="display:none">

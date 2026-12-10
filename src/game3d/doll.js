@@ -144,6 +144,32 @@ export function makeDoll(opts = {}) {
   return g;
 }
 
+// Burbuja de diálogo flotante (canvas redondeado con texto ajustado)
+export function makeBubble(text, color = '#233052') {
+  const c = document.createElement('canvas');
+  c.width = 640; c.height = 200;
+  const x = c.getContext('2d');
+  x.fillStyle = color;
+  x.beginPath(); x.roundRect(12, 12, 616, 148, 26); x.fill();
+  x.beginPath(); x.moveTo(295, 158); x.lineTo(320, 186); x.lineTo(345, 158); x.fill();
+  x.fillStyle = '#ffffff';
+  x.font = '34px Verdana';
+  x.textAlign = 'center';
+  const palabras = String(text).split(' ');
+  const lineas = []; let cur = '';
+  for (const p of palabras) {
+    if (x.measureText(cur + ' ' + p).width > 560) { lineas.push(cur); cur = p; }
+    else cur = cur ? cur + ' ' + p : p;
+  }
+  if (cur) lineas.push(cur);
+  lineas.slice(0, 3).forEach((l, i) => x.fillText(l, 320, 62 + i * 42));
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 8;
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  spr.scale.set(5.4, 1.7, 1);
+  return spr;
+}
+
 // Etiqueta flotante con nombre (sprite de canvas de ALTA resolución)
 export function makeTag(text, color = '#ffffff') {
   const c = document.createElement('canvas');

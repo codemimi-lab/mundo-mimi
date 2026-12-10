@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { makeDoll, makeTag, GENDER_HAIRS, OUTFITS_3D, HAIR_COLORS, GENDER_OUTFITS, OUTFIT_COLORS, CLOSET_OUTFITS } from './doll.js';
+import { makeDoll, makeTag, makeBubble, GENDER_HAIRS, OUTFITS_3D, HAIR_COLORS, GENDER_OUTFITS, OUTFIT_COLORS, CLOSET_OUTFITS } from './doll.js';
 import { buildWorld, buildHotelFloor, buildSimpleInterior, buildHouseInterior, buildMansionInterior } from './world.js';
-import { GameState, CITIES, HERMANAS, VECINOS, DULCERA, SALUDOS_VECINO, CASAS, JUEGO, PLATOS } from '../game/data.js';
+import { GameState, CITIES, HERMANAS, VECINOS, DULCERA, SALUDOS_VECINO, CASAS, JUEGO, PLATOS, RESPUESTAS, RESPUESTAS_FALLBACK } from '../game/data.js';
+import { initAudio, startMusic, sfx, toggleMute } from './sound.js';
 
 const ROPA_IDX = (o) => Math.max(0, OUTFITS_3D.indexOf(o));
 
@@ -40,25 +41,54 @@ export class App {
 
     this.keys = {};
     this.azim = 0; this.pitch = 0.85; this.dist = 11;
+    this.vista = 0; // 0 tercera persona · 1 aérea cenital · 2 primera persona
+    this.walkTarget = null;
+    this.pointerDown = false;
     this.state = null;
     this.player = null;
     this.data = { colliders: [], interactables: [], neighbors: [] };
     this.currentKey = null;
+    this.chatAbierto = false;
 
-    addEventListener('keydown', (e) => { this.keys[e.code] = true; if (e.code === 'KeyE') this.pulsarE(); if (e.code === 'Escape') { cerrarDialogo(); cerrarVestidor(); } });
+    addEventListener('keydown', (e) => {
+      if (this.chatAbierto) return; // mientras escribes, el juego no se mueve
+      this.keys[e.code] = true;
+      if (e.code === 'KeyE') this.pulsarE();
+      if (e.code === 'Escape') { cerrarDialogo(); cerrarVestidor(); }
+      if (e.code === 'KeyV') this.cambiarVista();
+      if (e.code === 'KeyT') { e.preventDefault(); abrirChat(this); }
+      if (e.code === 'KeyM') { const m = toggleMute(); toast(m ? '🔇 Sin sonido' : '🔊 Sonido activado', 1500); }
+    });
     addEventListener('keyup', (e) => { this.keys[e.code] = false; });
     addEventListener('resize', () => this.resize());
     const cv = this.renderer.domElement;
+    // botón DERECHO: orbitar cámara · botón IZQUIERDO: andar hacia el puntero
     let drag = null;
-    cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
-    cv.addEventListener('pointermove', (e) => {
-      if (!drag) return;
-      this.azim -= (e.clientX - drag.x) * 0.005;
-      this.pitch = Math.min(1.25, Math.max(0.35, this.pitch + (e.clientY - drag.y) * 0.004));
-      drag = { x: e.clientX, y: e.clientY };
+    const toNDC = (e) => new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    const planoSuelo = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const ray = new THREE.Raycaster();
+    const puntoRaton = (e) => {
+      ray.setFromCamera(toNDC(e), this.camera);
+      const v = new THREE.Vector3();
+      return ray.ray.intersectPlane(planoSuelo, v) ? v : null;
+    };
+    cv.addEventListener('contextmenu', (e) => e.preventDefault());
+    cv.addEventListener('pointerdown', (e) => {
+      if (e.button === 2) { drag = { x: e.clientX, y: e.clientY }; }
+      else if (e.button === 0) { this.pointerDown = true; const v = puntoRaton(e); if (v) this.walkTarget = { x: v.x, z: v.z }; }
+      try { cv.setPointerCapture(e.pointerId); } catch { /* eventos sintéticos sin puntero activo */ }
     });
-    cv.addEventListener('pointerup', () => drag = null);
-    cv.addEventListener('wheel', (e) => { this.dist = Math.min(26, Math.max(5, this.dist + e.deltaY * 0.01)); e.preventDefault(); }, { passive: false });
+    cv.addEventListener('pointermove', (e) => {
+      if (drag) {
+        this.azim -= (e.clientX - drag.x) * 0.005;
+        this.pitch = Math.min(1.25, Math.max(0.35, this.pitch + (e.clientY - drag.y) * 0.004));
+        drag = { x: e.clientX, y: e.clientY };
+      } else if (this.pointerDown) {
+        const v = puntoRaton(e); if (v) this.walkTarget = { x: v.x, z: v.z };
+      }
+    });
+    cv.addEventListener('pointerup', (e) => { if (e.button === 2) drag = null; else this.pointerDown = false; });
+    cv.addEventListener('wheel', (e) => { this.dist = Math.min(30, Math.max(4, this.dist + e.deltaY * 0.012)); e.preventDefault(); }, { passive: false });
 
     this.clock = new THREE.Clock();
     this.loop = this.loop.bind(this);
@@ -121,6 +151,7 @@ export class App {
   }
 
   loadCity(exitPos) {
+    initAudio(); startMusic(this.factorNoche() > 0.5);
     this.clearWorld();
     this.state = 'city';
     document.body.dataset.screen = 'game';
@@ -180,8 +211,9 @@ export class App {
     return best;
   }
 
-  pulsarE() {
+  async pulsarE() {
     if (this.state !== 'city' && this.state !== 'interior') return;
+    if (this.chatAbierto || this.puertaAbriendose) return;
     if (document.getElementById('wardrobe')?.style.display === 'flex') { cerrarVestidor(); return; }
     if (dialogoAbierto()) { cerrarDialogo(); return; }
     const t = this.cerca();
@@ -189,22 +221,48 @@ export class App {
     switch (t.type) {
       case 'door':
         if (t.key === 'dulceria' && this.esTurno()) { this.irTrabajo(); break; }
+        sfx.abrir(); if (t.abrir) t.abrir();
         this.exitReturn = { x: t.pos.x, z: t.pos.z + 3 };
+        this.puertaAbriendose = true;
+        await new Promise(r => setTimeout(r, 480)); // dejamos que la puerta se abra
+        this.puertaAbriendose = false;
         this.loadInterior(t.key);
         break;
       case 'npc': case 'info':
+        sfx.dialogo();
         abrirDialogo(t.label, (t.getText ? t.getText() : (t.text ?? t.info ?? '')));
         break;
-      case 'stairs-up': this.loadInterior('hotel-2'); break;
-      case 'stairs-down': this.loadInterior('hotel-lobby'); break;
+      case 'usar':
+        sfx.click(); if (t.accion) t.accion();
+        abrirDialogo(t.label, t.text);
+        break;
+      case 'comprar': {
+        if (GameState.coins < t.precio) { sfx.error(); abrirDialogo('Tu cartera', 'No te quedan monedas… ¡trabaja el lunes o el viernes en la dulcería!'); break; }
+        GameState.coins -= t.precio; sfx.moneda();
+        abrirDialogo('Compra', t.precio ? 'Te llevas ' + t.objeto + ' por ' + t.precio + ' 🪙. Te quedan ' + GameState.coins + '.' : 'Te sirves ' + t.objeto + '. ¡Qué frescor!');
+        break;
+      }
+      case 'entrenar': {
+        if (this.accion) break;
+        await barra(2600, '🏋️ Entrenando… ¡uno, dos, tres!');
+        GameState.limpio = false;
+        sfx.click();
+        abrirDialogo('Gimnasio', '¡Gran sesión! Estás más fuerte… pero sudado. Pásate por el baño de tu mansión.');
+        break;
+      }
+      case 'stairs-up': sfx.click(); this.loadInterior('hotel-2'); break;
+      case 'stairs-down': sfx.click(); this.loadInterior('hotel-lobby'); break;
       case 'cocinar': this.cocinar(); break;
       case 'comer': this.comer(); break;
-      case 'sentar': this.sentarse(t); break;
+      case 'sentar': sfx.click(); this.sentarse(t); break;
       case 'dormir': this.dormir(); break;
-      case 'duchar': GameState.limpio = true; abrirDialogo('Baño', '¡Qué frescor! Acabas de ducharte. Ahora hueles a limpio. 🚿'); break;
-      case 'ropa': abrirVestidor(this); break;
+      case 'duchar': sfx.agua(); GameState.limpio = true; abrirDialogo('Baño', '¡Qué frescor! Acabas de ducharte. Ahora hueles a limpio. 🚿'); break;
+      case 'ropa': sfx.abrir(); abrirVestidor(this); break;
       case 'exit':
-        if (this.currentKey && this.currentKey.startsWith('hotel') && t.label.includes('Bajar')) { this.loadInterior('hotel-lobby'); break; }
+        sfx.abrir(); if (t.abrir) t.abrir();
+        this.puertaAbriendose = true;
+        await new Promise(r => setTimeout(r, 480));
+        this.puertaAbriendose = false;
         this.loadCity(this.exitReturn);
         break;
     }
@@ -212,6 +270,7 @@ export class App {
 
   // ---------- acciones de vida ----------
   async cocinar() {
+    sfx.cocinar();
     if (this.accion || GameState.cooked) {
       if (GameState.cooked) abrirDialogo('Cocina', 'Ya tienes ' + GameState.cooked + ' esperando en la mesa del comedor.');
       return;
@@ -223,6 +282,7 @@ export class App {
 
   comer() {
     if (GameState.cooked) {
+      sfx.comer();
       const plato = GameState.cooked; GameState.cooked = null;
       abrirDialogo('Comedor', 'Te comes ' + plato + ' despacito… ¡estaba delicioso! 😋');
     } else {
@@ -240,6 +300,7 @@ export class App {
   async dormir() {
     if (this.accion) return;
     this.accion = true; this.sentado = null;
+    sfx.noche();
     const f = document.getElementById('fade');
     f.style.display = 'block';
     requestAnimationFrame(() => { f.style.opacity = 1; });
@@ -253,6 +314,7 @@ export class App {
     clearInterval(cuenta);
     this.t = 7 * 60; this.diaNum++; this.dayIdx = (this.dayIdx + 1) % 7;
     this.accion = false;
+    sfx.manana();
     f.style.opacity = 0;
     setTimeout(() => { f.style.display = 'none'; }, 900);
     toast(this.esTurnoActivo()
@@ -263,6 +325,7 @@ export class App {
   async irTrabajo() {
     if (this.accion) return;
     await barra(JUEGO.trabajoSegundos * 1000, '🍰 Sirviendo caramelos en ' + JUEGO.negocio + '…');
+    sfx.moneda();
     GameState.coins += JUEGO.sueldo;
     GameState.limpio = false;
     abrirDialogo('Tu turno', '¡Turno completado! +' + JUEGO.sueldo + ' 🪙 (tienes ' + GameState.coins + '). Todo lleno de azúcar: date una ducha cuando llegues a casa.');
@@ -274,6 +337,24 @@ export class App {
     const p = this.player.position, ry = this.player.rotation.y;
     this.worldGroup.remove(this.player);
     this.addPlayer({ x: p.x, z: p.z, yaw: ry });
+  }
+
+  // ---------- CHAT (tecla T) ----------
+  cercaNPC(range = 20) {
+    let best = null, bd = range;
+    for (const t of this.data.interactables) {
+      if (t.type !== 'npc') continue;
+      const d = Math.hypot(t.pos.x - this.player.position.x, t.pos.z - this.player.position.z);
+      if (d < bd) { bd = d; best = t; }
+    }
+    return best;
+  }
+
+  burbuja(pos, texto) {
+    const spr = makeBubble(texto);
+    spr.position.set(pos.x, (pos.y || 0) + 3.8, pos.z);
+    this.worldGroup.add(spr);
+    setTimeout(() => { if (spr.parent) spr.parent.remove(spr); }, 5200);
   }
 
   // ---------- RELOJ Y CICLO DÍA/NOCHE ----------
@@ -332,17 +413,26 @@ export class App {
   }
 
   mover(dt) {
-    if (dialogoAbierto()) return;
-    if (this.sentado) { this.player.position.y = 0.58; return; } // sentado: no se mueve hasta pulsar E
+    if (dialogoAbierto() || this.chatAbierto || this.puertaAbriendose) return;
+    if (this.sentado) { this.player.position.y = 0.58; return; } // sentado: E para levantarse
     const k = this.keys;
     let ix = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
     let iz = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
-    this.moving = !!(ix || iz);
-    if (!ix && !iz) return;
+    if (ix || iz) this.walkTarget = null; // el teclado manda sobre el puntero
+    let dir = null;
+    if (ix || iz) {
+      const f = new THREE.Vector3(-Math.sin(this.azim), 0, -Math.cos(this.azim));
+      const r = new THREE.Vector3(-f.z, 0, f.x);
+      dir = new THREE.Vector3().addScaledVector(f, iz).addScaledVector(r, ix).normalize();
+    } else if (this.walkTarget) {
+      const p = this.player.position;
+      const dx = this.walkTarget.x - p.x, dz = this.walkTarget.z - p.z;
+      if (Math.hypot(dx, dz) < 0.8) this.walkTarget = null;
+      else dir = new THREE.Vector3(dx, 0, dz).normalize();
+    }
+    this.moving = !!dir;
+    if (!dir) return;
     const run = k.ShiftLeft || k.ShiftRight ? 1.8 : 1;
-    const f = new THREE.Vector3(-Math.sin(this.azim), 0, -Math.cos(this.azim));
-    const r = new THREE.Vector3(-f.z, 0, f.x);
-    const dir = new THREE.Vector3().addScaledVector(f, iz).addScaledVector(r, ix).normalize();
     const vel = 7.5 * run * dt;
     const px = this.player.position;
     const prevX = px.x, prevZ = px.z;
@@ -351,15 +441,20 @@ export class App {
     if (!col(px.x + dir.x * vel, px.z)) px.x += dir.x * vel;
     if (!col(px.x, px.z + dir.z * vel)) px.z += dir.z * vel;
     this.player.rotation.y = Math.atan2(dir.x, dir.z);
-    this.moving = true; this.walkT = (this.walkT || 0) + dt * run * 10;
+    this.walkT = (this.walkT || 0) + dt * run * 10;
+    // pasos
+    this.pasoT = (this.pasoT || 0) + dt;
+    if (this.pasoT > 0.36) { this.pasoT = 0; sfx.paso(); }
 
     // ¿zona de agua? => hay que llevar traje de baño puesto
+    const antes = !!this.enAgua;
     this.enAgua = null; this.noTraje = false;
     for (const s of this.swims || []) {
       if (Math.abs(px.x - s.x) < s.w / 2 && Math.abs(px.z - s.z) < s.d / 2) {
         if (GameState.player.outfit !== 3) {
           px.set(prevX, px.y, prevZ);            // sin traje no se entra
-          this.noTraje = true;
+          this.noTraje = true; this.walkTarget = null;
+          if (!this._errAviso) { sfx.error(); this._errAviso = 1; setTimeout(() => this._errAviso = 0, 1200); }
         } else {
           this.enAgua = s;
           GameState.limpio = false;
@@ -367,6 +462,7 @@ export class App {
         break;
       }
     }
+    if (this.enAgua && !antes) sfx.agua();
   }
 
   animar() {
@@ -416,13 +512,32 @@ export class App {
     } else if (dist) dist.style.display = 'none';
   }
 
+  cambiarVista() {
+    this.vista = (this.vista + 1) % 3;
+    sfx.click();
+    const nombres = ['🎥 Tercera persona', '🛸 Vista aérea (estratégica)', '👁 Primera persona'];
+    toast(nombres[this.vista] + ' — pulsa V para cambiar', 2200);
+    if (this.vista === 1) { this.dist = 18; this.pitch = 1.15; }
+    else if (this.vista === 0) { this.dist = 13; this.pitch = 0.5; }
+  }
+
   camara() {
-    const ox = this.dist * Math.cos(this.pitch) * Math.sin(this.azim);
-    const oy = this.dist * Math.sin(this.pitch);
-    const oz = this.dist * Math.cos(this.pitch) * Math.cos(this.azim);
     const p = this.player.position;
-    this.camera.position.set(p.x + ox, p.y + oy + 0.8, p.z + oz);
-    this.camera.lookAt(p.x, p.y + 1.5, p.z);
+    this.player.visible = this.vista !== 2; // en 1ª persona no nos vemos el cuerpo
+    if (this.vista === 2) {                 // primera persona
+      const ry = this.player.rotation.y;
+      this.camera.position.set(p.x, p.y + 1.85, p.z);
+      this.camera.lookAt(p.x + Math.sin(ry) * 3, p.y + 1.65, p.z + Math.cos(ry) * 3);
+    } else if (this.vista === 1) {          // cenital tipo estrategia
+      this.camera.position.set(p.x, p.y + this.dist, p.z + this.dist * 0.22);
+      this.camera.lookAt(p.x, p.y, p.z);
+    } else {                                // tercera persona orbital
+      const ox = this.dist * Math.cos(this.pitch) * Math.sin(this.azim);
+      const oy = this.dist * Math.sin(this.pitch);
+      const oz = this.dist * Math.cos(this.pitch) * Math.cos(this.azim);
+      this.camera.position.set(p.x + ox, p.y + oy + 0.8, p.z + oz);
+      this.camera.lookAt(p.x, p.y + 1.5, p.z);
+    }
   }
 
   // ---------- preview del taller ----------
@@ -454,6 +569,58 @@ export class App {
       this.preview.set(opts);
     }
   }
+}
+
+// ---------- chat con aldeanos ----------
+let chatApp = null;
+function abrirChat(app) {
+  chatApp = app;
+  app.chatAbierto = true;
+  const el = document.getElementById('chat');
+  el.style.display = 'flex';
+  const inp = document.getElementById('chat-input');
+  inp.value = '';
+  setTimeout(() => inp.focus(), 20);
+  inp.onkeydown = (e) => {
+    e.stopPropagation();
+    if (e.key === 'Escape') { cerrarChat(); return; }
+    if (e.key !== 'Enter') { if (e.key.length === 1) sfx.escribir(); return; }
+    const msg = inp.value.trim();
+    if (!msg) return;
+    inp.value = '';
+    sfx.enviar();
+    chatApp.burbuja(chatApp.player.position, msg);
+    logChat('Tú', msg);
+    const npc = chatApp.cercaNPC(22);
+    if (!npc) { logChat('—', 'Nadie lo bastante cerca para responderte…'); return; }
+    setTimeout(() => {
+      const r = responderNPC(msg, npc.label);
+      chatApp.burbuja(npc.pos, r);
+      logChat(npc.label, r);
+      sfx.dialogo();
+    }, 700 + Math.random() * 800);
+  };
+}
+function cerrarChat() {
+  if (!chatApp) return;
+  document.getElementById('chat').style.display = 'none';
+  chatApp.chatAbierto = false;
+  document.getElementById('scene-mount')?.focus?.();
+}
+function logChat(who, msg) {
+  const log = document.getElementById('chat-log');
+  if (!log) return;
+  const d = document.createElement('div');
+  const b = document.createElement('b'); b.textContent = who + ': ';
+  d.append(b, document.createTextNode(msg));
+  log.append(d);
+  while (log.children.length > 7) log.firstChild.remove();
+}
+function responderNPC(msg, aldeano) {
+  const norm = String(msg).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const hit = RESPUESTAS.find(r => r.k.some(k => norm.includes(k)));
+  const txt = hit ? hit.r : RESPUESTAS_FALLBACK[Math.floor(Math.random() * RESPUESTAS_FALLBACK.length)];
+  return txt.replace('{nombre}', GameState.name || 'vecino').replace('{aldeano}', aldeano || 'un vecino');
 }
 
 // ---------- helpers DOM ----------

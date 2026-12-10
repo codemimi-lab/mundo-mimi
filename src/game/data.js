@@ -127,6 +127,30 @@ export const VECINOS = [
 export const DULCERA = { name: 'Vera', inside: 'dulceria', outfit: 'vestido', hair: 2, face: 0, color: 0xff8a65,
   line: '¡Vera, de la dulcería! Sube al mostrador si quieres probar nubes de azúcar recién hechas.' };
 
+// Respuestas de los aldeanos al chatear (pulsa T). Claves en minúscula sin tildes.
+export const RESPUESTAS = [
+  { k: ['hola', 'buenas', 'hey', 'saludos'], r: '¡Hola, {nombre}! Qué gusto verte por el barrio.' },
+  { k: ['adios', 'chao', 'hasta luego', 'nos vemos'], r: '¡Hasta pronto, {nombre}! Cuídate mucho.' },
+  { k: ['como estas', 'que tal', 'como te va'], r: 'Muy bien, gracias por preguntar. El tiempo hoy acompaña.' },
+  { k: ['nombre', 'quien eres', 'como te llamas'], r: 'Me llamo {aldeano}, un placer. ¿Y tú eres el nuevo vecino de la mansión, verdad?' },
+  { k: ['trabajo', 'turno', 'dulceria', 'negocio'], r: 'El negocio está en la avenida. ¡Que no se te olvide el lunes y el viernes!' },
+  { k: ['piscina', 'bano', 'nadar', 'pocina'], r: '¡Cuidado con el agua fría! Y no olvides tu traje de baño, si no no te dejan pasar.' },
+  { k: ['casa', 'mansión', 'mansion', 'hogar'], r: 'Tu mansión es la envidia del barrio. Con ese patio con cascada, yo no saldría de casa.' },
+  { k: ['gracias'], r: '¡A ti, {nombre}! Para lo que necesites, aquí estoy.' },
+  { k: ['tormenta'], r: 'Aún recuerdo aquel ruido… Menos mal que estás a salvo y con casa nueva.' },
+  { k: ['hotel', 'hermanas', 'zamira', 'hikuari', 'hotaru'], r: 'Las ocho hermanas de La Estrella son un cielo. Pregunta por ellas, te caerán bien.' },
+  { k: ['farmacia', 'pocion', 'medicina'], r: 'Si te sientas mal, a la Farmacia de Otro Mundo. Marisol sabe de todo.' },
+  { k: ['dia', 'noche', 'hora', 'duerme', 'dormir'], r: 'Dicen que quien se acuesta a la hora buena, sueña con estrellas de La Estrella.' },
+  { k: ['moneda', 'dinero', 'coins', 'comprar'], r: 'Trabajando en la dulcería los días de turno ganas monedas. ¡Y gástalas en caramelos!' },
+];
+export const RESPUESTAS_FALLBACK = [
+  'Ja, ja, interesante… Cuéntame más otro día, {nombre}.',
+  '¿Sabes? Este barrio esconde todavía muchos secretos.',
+  'Tienes razón, {nombre}. ¡Bueno, a caminar!',
+  'Pasa cuando quieras por mi patio, siempre hay merienda.',
+  '¡Cuenta, cuenta! ¿Y eso cuándo pasó?',
+];
+
 // Frases de saludo cuando vuelves a hablar con un vecino (rotan)
 export const SALUDOS_VECINO = [
   '¡Qué gusto verte de nuevo, vecino/a!',
