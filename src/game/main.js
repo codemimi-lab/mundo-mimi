@@ -2,6 +2,7 @@ import CreateScene from './scenes/CreateScene.js';
 import StormScene from './scenes/StormScene.js';
 import SelectScene from './scenes/SelectScene.js';
 import CityScene from './scenes/CityScene.js';
+import InteriorScene from './scenes/InteriorScene.js';
 import { createTextures } from './textures.js';
 
 // Escena "Boot": se ejecuta primero solo para generar las texturas
@@ -23,7 +24,7 @@ export function startGame() {
     backgroundColor: '#0d1322',
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     physics: { default: 'arcade' },
-    scene: [BootScene, CreateScene, StormScene, SelectScene, CityScene],
+    scene: [BootScene, CreateScene, StormScene, SelectScene, CityScene, InteriorScene],
   });
   window.game = game; // útil para depurar desde la consola del navegador
 }

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 
-import { CITIES, BUILDINGS, HERMANAS, HOUSE_COUNT, MANSION_INDEX, MANSION_INFO, GameState, VECINOS, SALUDOS_VECINO } from '../data.js';
+import { CITIES, BUILDINGS, HOUSE_COUNT, MANSION_INDEX, MANSION_INFO, GameState, VECINOS, SALUDOS_VECINO } from '../data.js';
 import { drawBuilding, headKey, BODY_TEX } from '../textures.js';
 
 const W = 2400, H = 1700;         // tamaño del mundo (más grande que la pantalla)
@@ -8,7 +8,6 @@ const ROW_H = 640;                // fila de casas
 const START_X = 135, PITCH = 180; // posición de la fila de 12 casas
 
 const CASA_COLORES = [0xc9b8a3, 0xa3b8c9, 0xc9a3a3, 0xb0c9a3, 0xc9c1a3, 0xc9a3c2];
-const HERMANA_ROPA = [0xef9a9a, 0xce93d8, 0x90caf9, 0x80cbc4, 0xfff59d, 0xf48fb1, 0xa5d6a7, 0xffab91];
 
 export default class CityScene extends Phaser.Scene {
   constructor() { super('City'); }
@@ -36,12 +35,14 @@ export default class CityScene extends Phaser.Scene {
     this.targets = [];
     this.colliders = this.physics.add.staticGroup();
 
-    // Los 4 edificios
+    // Los 4 edificios (ahora con puerta para ENTRAR y ver a sus personajes dentro)
     const bgs = this.add.graphics();
     BUILDINGS.forEach((b) => {
       drawBuilding(this, bgs, b);
       this.bloquear(b.x, b.y - 10, b.w, b.h + 10);
-      this.targets.push({ x: b.x, y: b.y - 10, w: b.w, h: b.h + 10, label: b.kind, text: b.info });
+      // puerta en la base del edificio: al pulsar E entras a su interior
+      const dx = b.x + b.w / 2 - 40, dy = b.y + b.h - 60;
+      this.targets.push({ x: dx, y: dy, w: 80, h: 64, label: 'Entrar a ' + b.name, enter: b.key, text: b.info });
     });
 
     // LAS 12 CASAS (la del medio es la mansión del jugador)
@@ -67,12 +68,18 @@ export default class CityScene extends Phaser.Scene {
       .forEach(([x, y]) => this.add.image(x, y, 'tree').setDepth(y / 1000));
     for (let x = 120; x < W; x += 380) this.add.image(x, 480, 'lamp').setDepth(0.4);
 
-    // ---------- LAS 8 HERMANAS frente al hotel ----------
-    this.dibujarHermanas();
+    // ---------- HOTEL (las 8 hermanas viven DENTRO; aquí solo el cartel) ----------
+    this.add.text(330, 96, '✨ "La Estrella" · entra para ver a las 8 hermanas ✨', {
+      fontFamily: 'Georgia, serif', fontSize: '15px', color: '#ffd97a',
+      backgroundColor: 'rgba(0,0,0,0.4)', padding: { x: 8, y: 3 },
+    }).setOrigin(0.5).setDepth(0.3);
     this.dibujarVecinos();
 
     // ---------- JUGADOR ----------
-    const px = mx, py = 1120;
+    // Si venimos de un edificio, reaparecemos junto a su puerta; si no, ante la mansión.
+    const px = GameState.returnPos ? GameState.returnPos.x : mx;
+    const py = GameState.returnPos ? GameState.returnPos.y : 1120;
+    GameState.returnPos = null;
     const flaca = GameState.playerGender === 'chica' ? 0.85 : 1; // complexión según género
     const bodyTex = BODY_TEX[GameState.playerOutfit] ?? 'body_tee';
     const headTex = headKey(GameState.peinadoIdx ?? 0, GameState.iPeloColor ?? 0, GameState.playerFace ?? 0);
@@ -88,6 +95,7 @@ export default class CityScene extends Phaser.Scene {
 
     this.cameras.main.setBounds(0, 0, W, H).startFollow(this.body, false, 0.1, 0.1);
     this.cameras.main.setBackgroundColor('#0d1322');
+    this.physics.world.setBounds(0, 0, W, H); // ¡clave! el mundo físico debe medir lo mismo que el mapa
 
     // ---------- CONTROLES ----------
     this.cursors = this.input.keyboard.createCursorKeys();
@@ -241,30 +249,10 @@ export default class CityScene extends Phaser.Scene {
     this.targets.push({ x: cx - 90, y: cy - 130, w: 180, h: 220, label: 'Estatua del Gran Arquero', text: 'La leyenda dice que el Gran Arquero protegió esta ciudad con su última flecha. Nadie sabe quién la esculpió... pero nunca falla un deseo hecho frente a ella. (Fase 4: misterio de la estatua.)' });
   }
 
-  dibujarHermanas() {
-    this.add.text(330, 96, '✨ "La Estrella" ✨', {
-      fontFamily: 'Georgia, serif', fontSize: '16px', color: '#ffd97a',
-    }).setOrigin(0.5).setDepth(0.3);
-
-    const PEINADOS_HERMANAS = [5, 1, 6, 7, 8, 3, 2, 1]; // rizado, lacio, V, dos coletas, cola, coleta, moño...
-    HERMANAS.forEach((h, i) => {
-      const x = 200 + (i % 4) * 78;
-      const y = 435 + Math.floor(i / 4) * 55;
-      const body = this.add.image(x, y, 'body_tee').setScale(1.6 * 0.82, 1.6).setTint(HERMANA_ROPA[i]).setDepth(1.3); // flacas
-      this.add.image(x, y - 20, headKey(PEINADOS_HERMANAS[i], i % 4, i % 4)).setScale(1.6).setDepth(1.3); // peinados y rostros variados
-      this.add.text(x, y - 42, h.name, {
-        fontFamily: 'Verdana', fontSize: '12px', color: '#ffe9a8',
-        backgroundColor: 'rgba(0,0,0,0.5)', padding: { x: 5, y: 2 },
-      }).setOrigin(0.5).setDepth(1.4);
-      this.targets.push({ x: x - 18, y: y - 30, w: 36, h: 50, label: h.name, text: h.line });
-      // pequeño balanceo para que se sientan vivas
-      this.tweens.add({ targets: body, y: y - 2, duration: 600 + i * 90, yoyo: true, repeat: -1 });
-    });
-  }
-
-  // ---------- VECINOS (pasean y se puede hablar con ellos) ----------
+  // ---------- VECINOS (solo los que no trabajan dentro; el resto está en su edificio) ----------
   dibujarVecinos() {
-    VECINOS.forEach((v, i) => {
+    const calle = VECINOS.filter(v => !v.inside);
+    calle.forEach((v, i) => {
       const cont = this.add.container(v.x, v.y).setDepth(1.3);
       const baseX = 1.6 * (v.outfit === 'vestido' ? 0.85 : 1);
       const body = this.add.image(0, 0, BODY_TEX[v.outfit] ?? 'body_tee')
@@ -318,6 +306,12 @@ export default class CityScene extends Phaser.Scene {
     if (this.panel) { this.cerrarPanel(); return; }
     const t = this.nearestTarget();
     if (!t) return;
+    // Si es una puerta: ENTRAR al interior del edificio
+    if (t.enter) {
+      GameState.returnPos = { x: this.body.x, y: this.body.y };
+      this.scene.start('Interior', { key: t.enter, welcome: t.text });
+      return;
+    }
 
     const W2 = this.scale.width, H2 = this.scale.height;
     const cont = this.add.container(W2 / 2, H2 / 2).setDepth(40).setScrollFactor(0);

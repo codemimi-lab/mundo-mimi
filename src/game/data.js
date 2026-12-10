@@ -12,6 +12,7 @@ export const GameState = {
   iPeloColor: 0,
   playerFace: 0,
   cityIndex: 0,
+  returnPos: null, // dónde reaparecer al salir de un edificio
 };
 
 // Las tres ciudades: mismo diseño base; cada una tiene un rasgo único.
@@ -82,21 +83,26 @@ export const MANSION_INFO =
   'con baño y vestidor, sala de juegos, 2 cocinas, 3 comedores, 4 salas de estar ' +
   'y 4 pisos para invitados. (Fase 3: podrás entrar y recorrer cada piso.)';
 
-// Vecinos paseables con los que hablar por la ciudad (aparecen en las 3)
+// Vecinos paseables con los que hablar por la ciudad (los que NO tienen
+// "inside" pasean por la calle; los que sí, viven/trabajan dentro del edificio)
 export const VECINOS = [
   { name: 'Doña Petra',  x: 700,  y: 620,  outfit: 'vestido',    hair: 3, face: 0, color: 0xf06292,
     line: '¡Bienvenido/a a la vecindad! Soy Petra, llevo aquí toda la vida. Si necesitas algo, llama a mi puerta.' },
   { name: 'Don Emilio',  x: 1180, y: 620,  outfit: 'camiseta',   hair: 0, face: 1, color: 0x66bb6a,
     line: 'Emilio, el jardinero. Esa mansión del medio estaba vacía... qué alegría tener vecinos nuevos.' },
-  { name: 'Nuria',       x: 1600, y: 620,  outfit: 'camiseta',   hair: 7, face: 2, color: 0xffb74d,
-    line: '¡Hola! Soy Nuria. Voy al gimnasio casi todos los días. Deberías venir, ¡te va a encantar!' },
+  { name: 'Nuria',       inside: 'gimnasio', outfit: 'camiseta', hair: 7, face: 2, color: 0xffb74d,
+    line: '¡Hola! Soy Nuria, entreno aquí casi todos los días. Deberías apuntarte, ¡te va a encantar!' },
   { name: 'Leo',         x: 400,  y: 470,  outfit: 'camiseta',   hair: 4, face: 3, color: 0x4fc3f7,
     line: 'Leo, un placer. Las hermanas del hotel me regalan dulces de vez en cuando. ¡Cuidado, la tienda de dulces engancha!' },
-  { name: 'Marisol',     x: 2050, y: 470,  outfit: 'vestido',    hair: 2, face: 0, color: 0xab47bc,
-    line: 'Soy Marisol, trabajo en la Farmacia de Otro Mundo. Si te mareas, pásate: tengo justo lo que necesitas.' },
+  { name: 'Marisol',     inside: 'farmacia', outfit: 'vestido',  hair: 2, face: 0, color: 0xab47bc,
+    line: 'Soy Marisol, farmacéutica de Otro Mundo. Si te mareas, pásate: tengo justo lo que necesitas.' },
   { name: 'Toni',        x: 950,  y: 1150, outfit: 'chaqueta',   hair: 0, face: 2, color: 0x26c6da,
     line: 'Toni, el repartidor. Conozco cada calle de esta ciudad. Si te pierdes, pregunta, que aquí somos buena gente.' },
 ];
+
+// NPC que atiende la tienda de dulces (está dentro)
+export const DULCERA = { name: 'Vera', inside: 'dulceria', outfit: 'vestido', hair: 2, face: 0, color: 0xff8a65,
+  line: '¡Vera, de la dulcería! Sube al mostrador si quieres probar nubes de azúcar recién hechas.' };
 
 // Frases de saludo cuando vuelves a hablar con un vecino (rotan)
 export const SALUDOS_VECINO = [
