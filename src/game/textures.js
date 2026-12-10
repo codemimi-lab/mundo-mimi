@@ -55,55 +55,46 @@ export function createTextures(scene) {
   g.fillStyle(0x000000, 0.2); g.fillRect(2, 3, 12, 2);                // linea hombros
   g.generateTexture('body_jacket', 16, 16);
 
-  // --- todas las cabezas: 4 peinados x 4 colores de pelo
+  // --- todas las cabezas: 9 peinados x 4 colores x 4 rostros
   for (let s = 0; s < HAIR_STYLES.length; s++) {
     for (let c = 0; c < HAIR_COLORS.length; c++) {
       for (let f = 0; f < 4; f++) {
         g.clear();
         const hair = HAIR_COLORS[c].c;
         const skin = 0xf6c99a;
-      // fondo de pelo largo según estilo
-      if (s === 1) g.fillStyle(hair).fillRoundedRect(1, 4, 14, 13, 5);        // largo lacio: cae recto
-      if (s === 3) g.fillStyle(hair).fillEllipse(14, 11, 7, 12);             // coleta lateral
-      if (s === 6) g.fillStyle(hair).fillRoundedRect(0, 3, 16, 14, 4);       // corte en V: melena ancha
-      g.fillStyle(skin).fillCircle(8, 8, 7);                                  // cara
-      g.fillStyle(hair);                                                      // flequillo
-      if (s === 0) g.fillCircle(8, 5, 6.5);                                  // corto
-      if (s === 1) g.fillCircle(8, 5, 6);                                    // lacio
-      if (s === 2) { g.fillCircle(8, 5.5, 6); g.fillCircle(8, 0.5, 3.5); }     // moño
-      if (s === 3) g.fillCircle(8, 5, 6.2);                                  // coleta
-      if (s === 4) {                                                          // puntas
-        g.fillTriangle(1, 7, 4, -3, 7, 6);
-        g.fillTriangle(5, 6, 8, -4, 11, 6);
-        g.fillTriangle(9, 6, 12, -3, 15, 7);
-      }
-      if (s === 5) {                                                          // largo rizado: melena con volumen
-        for (let b = 0; b < 4; b++) {                                        // corona de rizos
-          const bx = 2.5 + b * 3.6;
-          g.fillCircle(bx, 3.5 + (b % 2) * 1.4, 3.0);
+
+        // 1) melena DETRÁS de la cara (para los estilos largos)
+        g.fillStyle(hair);
+        if (s === 1 || s === 5 || s === 6) g.fillRoundedRect(0.5, 5, 15, 12, 5);
+        if (s === 3) g.fillEllipse(14.5, 12, 6.5, 11);
+        if (s === 7) { g.fillEllipse(1, 12, 5.5, 10.5).fillEllipse(15, 12, 5.5, 10.5); }
+        if (s === 8) g.fillRoundedRect(11.5, 4, 5, 11.5, 2.5);
+
+        // 2) cara (óvalo de piel, centrada baja para dejar sitio al pelo)
+        g.fillStyle(skin).fillEllipse(8, 9.4, 13.4, 13);
+
+        // 3) pelo ENCIMA: gorra que nunca baja de y≈7.5
+        g.fillStyle(hair).fillEllipse(8, 3.6, 14.8, 8.2);
+        if (s === 1) {                                            // lacio: mechones rectos a los lados
+          g.fillRect(1.2, 7, 2.4, 8).fillRect(12.4, 7, 2.4, 8);
         }
-        for (let d = 0; d < 4; d++) {                                        // rizos que caen a los lados
-          g.fillCircle(1.5, 7 + d * 3, 2.6);
-          g.fillCircle(14.5, 7 + d * 3, 2.6);
+        if (s === 2) g.fillCircle(8, 0.5, 3);                     // moño
+        if (s === 4) {                                            // puntas
+          g.fillTriangle(1, 4.5, 3.5, -3, 6, 4);
+          g.fillTriangle(5, 4, 8, -4, 11, 4);
+          g.fillTriangle(10, 4, 12.5, -3, 15, 4.5);
         }
-        g.fillCircle(8, 5, 5.4);                                             // flequillo rizado
-        g.fillCircle(4.5, 5.5, 2.6).fillCircle(11.5, 5.5, 2.6);              // volumen frontal
-      }
-      if (s === 6) {                                                          // corte en V: flequillo triangular
-        g.fillTriangle(1, 3, 8, 11, 15, 3);
-        g.fillRect(1, 2, 14, 3);
-      }
-      if (s === 7) {                                                          // dos coletas
-        g.fillCircle(8, 5, 6);
-        g.fillEllipse(1, 11, 6, 11);                                         // coleta izquierda
-        g.fillEllipse(15, 11, 6, 11);                                        // coleta derecha
-        g.fillStyle(0xffffff, 0.5); g.fillCircle(2.5, 6.5, 1.4).fillCircle(13.5, 6.5, 1.4); // lazos
-      }
-      if (s === 8) {                                                          // cola de caballo
-        g.fillCircle(8, 5, 6.3);
-        g.fillStyle(hair); g.fillRoundedRect(11, 0, 5, 13, 2.5);             // melena recogida cayendo
-        g.fillStyle(0xffffff, 0.55); g.fillCircle(12.5, 2.5, 1.6);           // recogedor
-      }
+        if (s === 5) {                                            // rizado: corona de bucles
+          for (let b = 0; b < 5; b++) g.fillCircle(1.6 + b * 3.3, 2.6 + (b % 2) * 1.3, 2.4);
+          g.fillCircle(1.3, 8.5, 2.2).fillCircle(14.7, 8.5, 2.2); // bucles laterales
+        }
+        if (s === 6) g.fillTriangle(1.6, 5.5, 8, 8.6, 14.4, 5.5); // flequillo en V (solo centro)
+        if (s === 7) {                                            // dos coletas con lazos
+          g.fillStyle(0xffffff, 0.6).fillCircle(1.6, 6.5, 1.5).fillCircle(14.4, 6.5, 1.5);
+        }
+        if (s === 8) g.fillStyle(0xffffff, 0.6).fillCircle(13.4, 5.5, 1.5); // lazo del recogido
+
+        // 4) rostro, siempre sobre la zona de piel
         drawFace(g, f);
         g.generateTexture(headKey(s, c, f), 16, 16);
       }
@@ -128,23 +119,34 @@ export function createTextures(scene) {
 
 export function headKey(style, color, face = 0) { return `head_${style}_${color}_${face}`; }
 
-// --- rasgos de rostro (se dibujan al final, en pequeño)
+// --- rasgos de rostro (en la zona baja de la cara, siempre sobre la piel)
 function drawFace(g, f) {
-  const ink = 0x5b3a24;
-  g.lineStyle(1, ink);
-  if (f === 0) {                       // feliz: puntos + sonrisa
-    g.fillStyle(ink).fillCircle(6, 9.5, 1).fillCircle(10, 9.5, 1);
-    g.beginPath(); g.arc(8, 10.5, 2.5, 0, Math.PI); g.strokePath();
-  } else if (f === 1) {                // seria: puntos + línea
-    g.fillStyle(ink).fillCircle(6, 9.5, 1).fillCircle(10, 9.5, 1);
-    g.fillRect(6.5, 12, 3, 0.8);
-  } else if (f === 2) {                // pícara: ojo guiñado + sonrisa ladeada
-    g.fillStyle(ink).fillRect(4.8, 9.2, 2.4, 0.9).fillCircle(10, 9.5, 1);
-    g.beginPath(); g.arc(8.5, 10.8, 2.2, 0.15, Math.PI * 0.9); g.strokePath();
-  } else {                             // sorprendida: ojos grandes + boca abierta
-    g.fillStyle(ink).fillCircle(6, 9.3, 1.4).fillCircle(10, 9.3, 1.4);
-    g.fillCircle(8, 12.3, 1.3);
+  const ink = 0x4a2f1c;
+  const skin = 0xf6c99a;
+  const eyeY = 9.6, mouthY = 12.6;
+  // ojos: blanco + pupila (para que se lean bien)
+  for (const ex of [5.6, 10.4]) {
+    g.fillStyle(0xffffff).fillCircle(ex, eyeY, 1.9);
+    g.fillStyle(ink).fillCircle(ex, eyeY + 0.2, 1.0);
   }
+  g.lineStyle(1, ink);
+  if (f === 0) {                                   // feliz: sonrisa amplia
+    g.fillStyle(skin).fillCircle(5.6, eyeY, 0).fillCircle(10.4, eyeY, 0);
+    g.beginPath(); g.arc(8, 11.4, 2.6, 0.15 * Math.PI, 0.85 * Math.PI); g.strokePath();
+  } else if (f === 1) {                            // seria: boca recta
+    g.beginPath(); g.moveTo(6.2, mouthY); g.lineTo(9.8, mouthY); g.strokePath();
+  } else if (f === 2) {                            // pícara: guiño + sonrisa ladeada
+    g.fillStyle(skin).fillCircle(5.6, eyeY, 1.9);  // tapa el ojo izquierdo
+    g.fillStyle(ink).fillRect(4.6, eyeY - 0.3, 2.2, 0.8); // pestaña cerrada
+    g.fillStyle(ink).fillCircle(10.4, eyeY + 0.2, 1.0);   // ojo derecho abierto
+    g.beginPath(); g.arc(8.4, 11.6, 2.3, 0.1 * Math.PI, 0.8 * Math.PI); g.strokePath();
+  } else {                                         // sorprendida: ojos abiertos + boca "o"
+    g.fillStyle(0xffffff).fillCircle(5.6, eyeY, 2.3).fillCircle(10.4, eyeY, 2.3);
+    g.fillStyle(ink).fillCircle(5.6, eyeY, 1.1).fillCircle(10.4, eyeY, 1.1);
+    g.fillCircle(8, mouthY, 1.5);
+  }
+  // cejas ligeras para dar expresión
+  if (f === 1) g.fillStyle(ink).fillRect(4.6, eyeY - 2.6, 2, 0.7).fillRect(9.4, eyeY - 2.6, 2, 0.7);
 }
 
 // Dibuja un edificio (muros, tejado, ventanas por planta, puerta)
