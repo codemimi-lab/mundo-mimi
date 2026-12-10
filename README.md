@@ -1,6 +1,9 @@
 # 🌍 Mundo Mimi
 
-Juego **sandbox de mundo abierto** hecho con [Astro](https://astro.build) + [Phaser](https://phaser.io) (2D, vista cenital).
+Juego **sandbox de mundo abierto 3D** hecho con [Astro](https://astro.build) + [Three.js](https://threejs.org).
+
+🎮 **Jugar online:** https://mundo-mimi-coral.vercel.app
+📦 **Código:** https://github.com/codemimi-lab/mundo-mimi
 
 ## La historia
 Tu personaje vive una **tormenta** que destruye su hogar. Debes **empezar de nuevo**
