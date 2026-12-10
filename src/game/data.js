@@ -111,3 +111,18 @@ export const SALUDOS_VECINO = [
   'Bonito día para pasear por la ciudad, ¿verdad?',
   'Poco a poco te irás acostumbrando a tu nuevo hogar.',
 ];
+
+// Residentes de las 11 casas de vecinos (cada casa se puede visitar)
+export const CASAS = [
+  { name: 'Ana Ríos',     line: '¡Hola! Soy Ana, vivo aquí desde siempre. Mi abuela plantó el nogal del patio.', color: 0xf06292, hair: 5 },
+  { name: 'Beto Fuentes', line: 'Beto. Trabajo de noche, así que perdona el silencio de la casa.', color: 0x66bb6a, hair: 6 },
+  { name: 'Carmen La Vega', line: 'Soy Carmen. Hago el mejor chocolate caliente de la ciudad, ¿sabías?', color: 0xffb74d, hair: 3 },
+  { name: 'Diego Marín',  line: '¡Diego! Entreno con Nuria en el gimnasio. Pásate algún día.', color: 0x42a5f5, hair: 7 },
+  { name: 'Elena Vida',   line: 'Elena. Cuido abejas en mi patio: por eso la farmacia nunca se queda sin miel.', color: 0xba68c8, hair: 0 },
+  { name: 'Felipe Sol',   line: 'Felipe, el del segundo de la esquina. Cocino para 40 personas… en mi imaginación.', color: 0x26c6da, hair: 4 },
+  { name: 'Gabriela Luz', line: '¡Gabriela! Dibujo el paisaje desde mi buhardilla. Tu mansión sale preciosa.', color: 0xef5350, hair: 2 },
+  { name: 'Hugo Mar',     line: 'Hugo. Reparto periódicos con Toni cada mañana. ¡Llego tarde y temprano!', color: 0x8d6e63, hair: 6 },
+  { name: 'Isa Cumbre',   line: 'Soy Isa. Guardo secretos de este barrio… el primero: el hotel fue una antigua estrella de circo.', color: 0xffee58, hair: 0 },
+  { name: 'Julia Marín',  line: 'Julia. Mis plantas hablan, pero solo me escuchan a mí.', color: 0xa5d6a7, hair: 5 },
+  { name: 'Kiko Río',     line: '¡Kiko! Si alguna vez necesitas un susto, llámame: colecciono historias del Gran Arquero.', color: 0x90caf9, hair: 7 },
+];

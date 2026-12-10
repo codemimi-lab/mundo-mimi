@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Test 3D — Mundo Mimi (medida de FPS)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  html,body{margin:0;height:100%;background:#0d1322;overflow:hidden;font-family:Verdana,sans-serif}
+  #hud{position:fixed;top:10px;left:10px;color:#fff;background:rgba(0,0,0,.55);padding:10px 14px;border-radius:10px;font-size:14px;line-height:1.5;z-index:10}
+  #fps{font-size:26px;color:#ffd97a;font-weight:bold}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div>🌍 Test 3D — tu GPU</div>
+  <div><span id="fps">--</span> FPS</div>
+  <div>objetos: <span id="objs">0</span> · arrastra para orbitar · rueda = zoom</div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d1322);
+scene.fog = new THREE.Fog(0x0d1322, 120, 340);
+
+const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 600);
+
+// luces baratas (sin sombras = más rápido)
+scene.add(new THREE.HemisphereLight(0xffffff, 0x404060, 1.0));
+const sun = new THREE.DirectionalLight(0xffffff, 0.7); sun.position.set(60,120,40); scene.add(sun);
+
+// suelo
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(260,180), new THREE.MeshLambertMaterial({ color:0x3f8a4d }));
+ground.rotation.x = -Math.PI/2; scene.add(ground);
+
+const mat = (c) => new THREE.MeshLambertMaterial({ color:c });
+const boxes = [];
+function building(x,z,w,h,d,c){ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(c)); m.position.set(x,h/2,z); scene.add(m); boxes.push(m); }
+
+// 4 edificios (el gimnasio más alto = 3 pisos, etc.)
+building(-60,-40, 22,18,22, 0xd98ca6); // hotel
+building(-20,-40, 18,26,18, 0xffc9e3); // dulcería 3 pisos
+building( 15,-40, 20,16,20, 0x9ad1c8); // farmacia
+building( 50,-40, 20,18,20, 0xb0b7c4); // gimnasio
+
+// 12 casitas + mansión central
+for (let i=0;i<12;i++){ const x=-105+i*19; const mansion=i===5;
+  building(x, 30, mansion?16:11, mansion?14:9, 12, mansion?0xa4744e:0xc9b8a3); }
+
+// piscina de la mansión (cilindro bajo)
+const pool=new THREE.Mesh(new THREE.CylinderGeometry(9,9,1.2,20), mat(0x39c0ed)); pool.position.set(0,0.6,55); scene.add(pool);
+
+// árboles (cono + cilindro) y farolas
+for (let i=0;i<60;i++){ const x=-120+Math.random()*240, z=-80+Math.random()*150;
+  const t=new THREE.Group();
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.7,3,6), mat(0x6d4c2f)); trunk.position.y=1.5;
+  const leaves=new THREE.Mesh(new THREE.ConeGeometry(2.6,5,7), mat(0x2e7d32)); leaves.position.y=5;
+  t.add(trunk,leaves); t.position.set(x,0,z); scene.add(t); boxes.push(t); }
+
+document.getElementById('objs').textContent = scene.children.length;
+
+// cámara orbital (estilo sandbox)
+let yaw=0.6, pitch=0.9, dist=120;
+let dragging=false, lx=0, ly=0;
+addEventListener('pointerdown',e=>{dragging=true;lx=e.clientX;ly=e.clientY;});
+addEventListener('pointerup',()=>dragging=false);
+addEventListener('pointermove',e=>{ if(!dragging)return; yaw+=(e.clientX-lx)*0.005; pitch=Math.max(0.2,Math.min(1.4,pitch-(e.clientY-ly)*0.005)); lx=e.clientX; ly=e.clientY; });
+addEventListener('wheel',e=>{ dist=Math.max(30,Math.min(240,dist+e.deltaY*0.1)); });
+function updateCam(){ camera.position.set(Math.cos(yaw)*Math.sin(pitch)*dist, Math.cos(pitch)*dist, Math.sin(yaw)*Math.sin(pitch)*dist); camera.lookAt(0,6,0); }
+
+// contador FPS
+let frames=0, last=performance.now();
+function loop(){ frames++; const now=performance.now(); if(now-last>=1000){ document.getElementById('fps').textContent=frames; frames=0; last=now; }
+  updateCam(); renderer.render(scene,camera); requestAnimationFrame(loop); }
+loop();
+
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+</script>
+</body>
+</html>

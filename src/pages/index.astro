@@ -1,23 +1,150 @@
 ---
-// Página principal: solo sirve el "lienzo" donde Phaser pinta el juego.
+// Mundo Mimi 3D — motor Three.js con menús HTML (nítidos) + escena 3D.
 ---
 <!doctype html>
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Mundo Mimi — sandbox</title>
-    <meta name="description" content="Mundo Mimi: juego sandbox de mundo abierto. Sobrevive a la tormenta, elige tu ciudad y empieza una nueva vida." />
+    <title>Mundo Mimi — sandbox 3D</title>
+    <meta name="description" content="Mundo Mimi: juego sandbox de mundo abierto en 3D. Cruce la tormenta, elija su ciudad y explore tres ciudades conectadas." />
     <style is-global>
-      html, body { margin: 0; padding: 0; background: #0d1322; height: 100%; }
-      #game-root { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
+      :root { --gold:#ffd97a; --ink:#0d1322; --panel:#141d33; }
+      * { box-sizing:border-box; }
+      html,body { margin:0; height:100%; background:var(--ink); color:#eaf1ff; font-family:'Segoe UI',Verdana,sans-serif; overflow:hidden; }
+      #scene-mount { position:fixed; inset:0; z-index:0; }
+      #scene-mount canvas { display:block; }
+
+      .screen { position:fixed; inset:0; z-index:5; display:flex; align-items:center; justify-content:center; padding:20px; }
+      .hidden { display:none !important; }
+      #scr-create, #scr-storm, #scr-choose { background:radial-gradient(120% 120% at 50% 0%, #1b2745 0%, #0d1322 70%); }
+
+      .wrap { display:flex; gap:36px; align-items:center; justify-content:center; flex-wrap:wrap; width:100%; max-width:1080px; }
+      .panel { background:var(--panel); border:1px solid #2b3b60; border-radius:18px; padding:26px 28px; box-shadow:0 18px 50px rgba(0,0,0,.5); max-height:88vh; overflow:auto; }
+      h1 { margin:0 0 6px; font-size:34px; color:var(--gold); letter-spacing:.5px; }
+      h1 small { font-size:15px; color:#9fb3d1; font-weight:400; }
+      .pname { font-size:18px; margin:6px 0 18px; }
+      .pname input { font-size:18px; padding:9px 12px; border-radius:10px; border:1px solid #34507f; background:#0f1830; color:#fff; width:260px; }
+
+      .field { margin:14px 0; }
+      .flabel { font-size:13px; text-transform:uppercase; letter-spacing:1px; color:#8ba0c4; margin-bottom:7px; }
+      .opts { display:flex; flex-wrap:wrap; gap:8px; }
+      .opt { padding:8px 13px; border-radius:11px; border:1px solid #2f4670; background:#0f1830; color:#cfe3ff; font-size:14px; cursor:pointer; transition:.12s; }
+      .opt:hover { border-color:var(--gold); }
+      .opt.on { background:linear-gradient(180deg,#2b4d86,#1c3560); border-color:var(--gold); color:#fff; font-weight:700; box-shadow:0 0 0 1px var(--gold) inset; }
+      .sw { width:34px; height:34px; border-radius:50%; border:2px solid #2f4670; cursor:pointer; }
+      .sw.on { border-color:var(--gold); box-shadow:0 0 0 3px var(--gold); transform:scale(1.08); }
+
+      #preview { border-radius:16px; background:#141c2e; border:1px solid #2b3b60; }
+
+      .go { margin-top:20px; padding:13px 26px; font-size:18px; font-weight:700; color:var(--ink); background:var(--gold); border:0; border-radius:13px; cursor:pointer; width:100%; }
+      .go:hover { filter:brightness(1.08); }
+      .hint { color:#8ba0c4; font-size:13px; margin-top:12px; }
+
+      /* tormenta */
+      .stormbox { text-align:center; max-width:640px; }
+      #storm-text { font-size:23px; line-height:1.6; color:#cfe3ff; font-family:Georgia,serif; }
+      .drop { position:absolute; top:-20px; width:2px; height:26px; background:linear-gradient(#bfe3ff,transparent); animation:fall linear infinite; opacity:.55; }
+      @keyframes fall { to { transform:translateY(105vh); } }
+      #storm-next { margin-top:26px; }
+
+      /* elegir ciudad */
+      .opts-cards { display:flex; gap:22px; flex-wrap:wrap; justify-content:center; }
+      .card { width:250px; padding:22px; border-radius:18px; border:2px solid #2b3b60; background:linear-gradient(180deg,#182643,#0f1830); color:#fff; cursor:pointer; text-align:left; transition:.15s; }
+      .card:hover { transform:translateY(-4px); border-color:var(--gold); box-shadow:0 16px 34px rgba(0,0,0,.5); }
+      .cnum { width:38px; height:38px; border-radius:50%; background:var(--gold); color:var(--ink); font-weight:800; display:flex; align-items:center; justify-content:center; font-size:19px; margin-bottom:10px; }
+      .card h3 { margin:0 0 6px; color:var(--gold); font-size:21px; }
+      .card p { margin:4px 0; font-size:14px; color:#cfe3ff; line-height:1.4; }
+      .cmut { color:#8ba0c4 !important; font-size:12px !important; }
+
+      /* HUD del juego */
+      #scr-game { position:fixed; inset:auto 0 0 0; z-index:4; display:flex; justify-content:space-between; padding:14px 18px; pointer-events:none; }
+      #hud-city { background:rgba(10,14,24,.62); padding:8px 14px; border-radius:12px; font-weight:700; color:var(--gold); font-size:15px; }
+      #hud-where { background:rgba(10,14,24,.55); padding:8px 14px; border-radius:12px; font-size:14px; color:#bfe3ff; }
+      #hud-ctrl { position:fixed; top:14px; right:18px; z-index:4; background:rgba(10,14,24,.55); padding:8px 12px; border-radius:12px; font-size:12.5px; color:#9fb3d1; }
+      #hud-hint { position:fixed; left:50%; bottom:88px; transform:translateX(-50%); z-index:4; background:rgba(10,14,24,.85); border:1px solid var(--gold); padding:10px 18px; border-radius:13px; font-size:17px; display:none; }
+      #hud-hint b { color:var(--gold); }
+
+      #dlg { position:fixed; inset:0; z-index:6; display:none; align-items:flex-end; justify-content:center; padding:28px; }
+      #dlg .inner { width:100%; max-width:760px; background:linear-gradient(180deg,#12203f,#0b1428); border:2px solid var(--gold); border-radius:16px; padding:18px 22px; box-shadow:0 20px 60px rgba(0,0,0,.6); }
+      #dlg-name { color:var(--gold); font-weight:800; font-size:19px; margin-bottom:6px; }
+      #dlg-text { font-size:16px; line-height:1.55; color:#eaf1ff; }
+      #dlg .c { margin-top:12px; color:#8ba0c4; font-size:13px; }
+
+      .storm-h1 { font-size:44px; }
     </style>
   </head>
-  <body>
-    <div id="game-root"></div>
+  <body data-screen="none" data-ui="create">
+    <div id="scene-mount"></div>
+
+    <!-- TALLER DE PERSONAJE -->
+    <section class="screen" data-screen="create" id="scr-create">
+      <div class="wrap">
+        <div class="panel" style="width:520px">
+          <h1>🌍 Mundo Mimi <small>· arma tu personaje</small></h1>
+          <div class="pname">Nombre: <input id="pname" maxlength="16" placeholder="escribe tu nombre" value="Mimi" /></div>
+          <div class="panel-body" id="create-body"></div>
+          <button class="go" id="start-btn">¡Empezar la historia! →</button>
+          <div class="hint">Toca cada opción. El peinado, la ropa y el pelo cambian según el género y se ven al instante a la derecha.</div>
+        </div>
+        <div><canvas id="preview" width="260" height="330"></canvas></div>
+      </div>
+    </section>
+
+    <!-- TORMENTA -->
+    <section class="screen hidden" data-screen="storm" id="scr-storm">
+      <div class="stormbox">
+        <div id="storm-text"></div>
+        <button class="go" id="storm-next" style="display:none; width:auto; padding:12px 24px;">Continuar → elegir ciudad</button>
+      </div>
+    </section>
+
+    <!-- ELEGIR CIUDAD -->
+    <section class="screen hidden" data-screen="choose" id="scr-choose">
+      <div style="text-align:center; width:100%">
+        <h1 style="font-size:32px">¿A qué ciudad te mudas?</h1>
+        <p class="hint" style="margin-bottom:26px">Las tres tienen el mismo corazón (hotel, dulcería, farmacia, gimnasio y tu mansión con patio). Cada una guarda algo único.</p>
+        <div class="opts-cards"></div>
+      </div>
+    </section>
+
+    <!-- HUD del juego -->
+    <div id="scr-game" class="screen hidden" style="padding:0">
+      <div id="hud-city">🏙️ Ciudad</div>
+      <div id="hud-where"></div>
+    </div>
+    <div id="hud-ctrl">WASD/flechas: caminar · ratón: girar cámara · rueda: zoom · E: interactuar · ESC: cerrar</div>
+    <div id="hud-hint"></div>
+
+    <!-- DIÁLOGO -->
+    <div id="dlg">
+      <div class="inner">
+        <div id="dlg-name"></div>
+        <div id="dlg-text"></div>
+        <div class="c">[ E / ESC para cerrar ]</div>
+      </div>
+    </div>
+
     <script>
-      import { startGame } from '../game/main.js';
-      startGame();
+      import { UI } from '../game3d/ui.js';
+      const ui = new UI(document.body);
+      ui.create();
+
+      document.getElementById('start-btn').onclick = () => ui.storm();
+      document.getElementById('pname').addEventListener('input', () => ui.refresh());
+      document.getElementById('storm-next').onclick = () => ui.choose();
+
+      // lluvia decorativa de la pantalla de tormenta
+      const scr = document.getElementById('scr-storm');
+      for (let i = 0; i < 90; i++) {
+        const d = document.createElement('div');
+        d.className = 'drop';
+        d.style.left = Math.random() * 100 + 'vw';
+        d.style.animationDuration = (0.5 + Math.random() * 0.7) + 's';
+        d.style.animationDelay = (-Math.random()) + 's';
+        scr.append(d);
+      }
+      ui.refresh();
     </script>
   </body>
 </html>

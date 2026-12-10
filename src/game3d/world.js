@@ -1,0 +1,815 @@
+import * as THREE from 'three';
+import { makeDoll, makeTag } from './doll.js';
+
+const M = (c) => new THREE.MeshLambertMaterial({ color: c });
+let sceneTmp = null;
+const box = (w, h, d, c, x, y, z, parent) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c));
+  m.position.set(x, y, z);
+  (parent || sceneTmp).add(m);
+  return m;
+};
+const glow = (w, h, d, c, x, y, z) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: c }));
+  m.position.set(x, y, z); sceneTmp.add(m); return m;
+};
+
+// ============================================================
+// PIEZAS "REALISTAS"
+// ============================================================
+
+// ventana con marco, cristal, cruz y alféizar
+function ventana(x, y, z, w, h) {
+  const g = new THREE.Group(); g.position.set(x, y, z);
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.26, h + 0.26, 0.14), M(0xf5f1e8)));
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.16), new THREE.MeshBasicMaterial({ color: 0x9fc8e8 })));
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.09, h, 0.18), M(0xf5f1e8)));
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(w, 0.09, 0.18), M(0xf5f1e8)));
+  const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.7, 0.14, 0.45), M(0xb9b2a4));
+  sill.position.set(0, -h / 2 - 0.18, 0.14); g.add(sill);
+  sceneTmp.add(g);
+}
+
+// balcón con barandilla de hierro
+function balcon(x, y, z) {
+  box(2.6, 0.16, 1.2, 0xb9b2a4, x, y - 0.95, z + 0.55);
+  for (const o of [-1.2, -0.6, 0, 0.6, 1.2]) box(0.09, 0.85, 0.09, 0x3f3630, x + o, y - 0.48, z + 1.1);
+  box(2.7, 0.12, 0.12, 0x3f3630, x, y - 0.06, z + 1.1);
+}
+
+// tejado a dos aguas con losas inclinadas + gabletes
+function techoGable(x, z, w, d, rh, color) {
+  const ang = Math.atan2(rh, w / 2);
+  const slab = (w / 2) / Math.cos(ang) + 0.5;
+  for (const s of [-1, 1]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.26, slab, d + 0.9), M(color));
+    m.position.set(x + s * w / 4, rh / 2, z);
+    m.rotation.z = s * ang - (s > 0 ? Math.PI : 0) + (s > 0 ? Math.PI : 0); // rotación espejo
+    m.rotation.z = -s * (Math.PI / 2 - ang);
+    sceneTmp.add(m);
+  }
+  // gabletes (triángulos) en los extremos del tejado (eje z)
+  const shape = new THREE.Shape();
+  shape.moveTo(-w / 2 - 0.35, 0); shape.lineTo(w / 2 + 0.35, 0); shape.lineTo(0, rh + 0.1); shape.closePath();
+  for (const s of [-1, 1]) {
+    const wall = new THREE.Mesh(new THREE.ShapeGeometry(shape), M(0xe9e3d7));
+    wall.position.set(x, 0.2, z + s * (d / 2 + 0.45));
+    if (s < 0) wall.rotation.y = Math.PI;
+    sceneTmp.add(wall);
+  }
+}
+
+function chimenea(x, y, z) {
+  box(0.8, 1.7, 0.8, 0x8f8577, x, y + 0.85, z);
+  box(1.05, 0.22, 1.05, 0x5e5548, x, y + 1.8, z);
+}
+
+// patio vallado con puerta: returns nada, solo dibuja y bloquea
+function patio(x, zFrente, w, depth, opts = {}) {
+  const fh = 1.0, post = 0x7a5a35;
+  // cesped del patio
+  box(w + 3.4, 0.1, depth, opts.grassC ?? 0x63b45f, x, 0.06, zFrente + depth / 2 + 0.4);
+  // valla: postes + listones (deja hueco de portón 1.8 al centro)
+  const zs = zFrente + depth + 0.6, half = w / 2 + 1.7;
+  const posts = [];
+  for (let px = -half; px <= half + 0.01; px += 1.35) posts.push(px);
+  for (const px of posts) {
+    if (Math.abs(px) < 1.1) continue;                       // portón
+    box(0.14, fh, 0.14, post, x + px, fh / 2, zs);
+    box(0.14, 0.09, depth + 0.2, post, x + px, fh - 0.1, zFrente + depth / 2 + 0.5); // (no-op visual lateral)
+  }
+  for (const seg of [[-half, -1.1], [1.1, half]]) {
+    const c = (seg[0] + seg[1]) / 2, wpx = seg[1] - seg[0];
+    box(wpx, 0.12, 0.1, post, x + c, fh - 0.15, zs);
+    box(wpx, 0.12, 0.1, post, x + c, fh * 0.55, zs);
+  }
+  for (const s of [-half, half]) {
+    box(0.12, fh * 2 / 3, depth, post, x + s, fh * 0.7, zFrente + depth / 2 + 0.5);
+  }
+  // camino del portón a la puerta
+  box(1.6, 0.12, depth * 0.6, 0xb9b2a4, x, 0.07, zFrente + depth * 0.4);
+  if (!opts.skipCollide) {
+    // dos tramos de valla con HUECO para el portón central
+    opts.colliders?.push({ minX: x - half - 0.2, maxX: x - 1.2, minZ: zs - 0.3, maxZ: zs + 0.3 });
+    opts.colliders?.push({ minX: x + 1.2, maxX: x + half + 0.2, minZ: zs - 0.3, maxZ: zs + 0.3 });
+  }
+}
+
+// ============================================================
+// EDIFICIO URBANO realista (baja comercial + pisos + azotea)
+// ============================================================
+function edificioReal(x, z, w, h, d, opts) {
+  const { wall, trim, floors, name, awning, shopTint = 0xcfe8ff, front } = opts;
+  const fz = z + d / 2;
+  box(w, h - 0.3, d, wall, x, (h - 0.3) / 2 + 0.2, z);
+  box(w + 0.9, 0.55, d + 0.9, trim, x, h + 0.1, z);        // cornisa volada
+  box(w - 1.2, 0.45, d - 1.2, trim, x, h + 0.6, z);        // pretil
+  // baja comercial
+  glow(w * 0.52, 2.3, 0.12, shopTint, x - w * 0.16, 1.5, fz + 0.05);      // escaparate
+  box(w * 0.52 + 0.3, 2.6, 0.16, trim, x - w * 0.16, 1.5, fz + 0.02);     // marco
+  glow(w * 0.52, 2.3, 0.1, 0x000000, x - w * 0.16, 1.5, fz + 0.03);       // (dentro del marco)
+  box(1.7, 2.5, 0.16, 0x4a3626, x + w * 0.3, 1.45, fz + 0.05);            // puerta
+  box(0.12, 0.12, 0.24, 0xffd97a, x + w * 0.3 + 0.55, 1.45, fz + 0.14);   // manija
+  box(2.2, 0.14, 1.2, 0xb9b2a4, x + w * 0.3, 0.12, fz + 0.8);             // peldaño
+  // toldo a rayas
+  if (awning) {
+    const aw = new THREE.Group();
+    aw.position.set(x - w * 0.16, 2.9, fz + 1.0); aw.rotation.x = -0.4;
+    const total = w * 0.6, n = 6;
+    for (let s = 0; s < n; s++) box(total / n - 0.05, 0.12, 2.0, s % 2 ? 0xffffff : awning, -total / 2 + (s + 0.5) * (total / n), 0, 0, aw);
+    sceneTmp.add(aw);
+  }
+  // cartel
+  box(w * 0.86, 1.15, 0.35, 0x131a2a, x, 3.55, fz + 0.12);
+  const tag = makeTag(name, '#ffd97a'); tag.scale.set(w * 0.66, w * 0.15, 1); tag.position.set(x, 3.55, fz + 0.45); sceneTmp.add(tag);
+  // pisos: ventanas con marco, algunas con balcón
+  const cols = Math.max(2, Math.round(w / 5.2));
+  const rowH = (h - 4.6) / floors;
+  for (let f = 0; f < floors; f++) {
+    const wy = 4.4 + f * rowH + rowH / 2;
+    for (let c = 0; c < cols; c++) {
+      const wx = x - w / 2 + (c + 0.5) * (w / cols);
+      ventana(wx, wy, fz + 0.04, 1.5, 1.8);
+      if ((f * 3 + c) % 3 === 1) balcon(wx, wy, fz);
+    }
+  }
+  // azotea: depósito, conducto, chimenea, antena
+  box(1.7, 0.9, 1.7, 0x77808c, x - w / 4, h + 0.95, z - d / 6);
+  box(2.4, 0.5, 1.3, 0x666e7a, x + w / 4, h + 0.8, z - d / 5);
+  chimenea(x + w / 2 - 2, h + 0.5, z - d / 4);
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 2.2, 5), M(0x445060));
+  ant.position.set(x, h + 1.6, z); sceneTmp.add(ant);
+  return fz;
+}
+
+// ============================================================
+// CASA realista con PATIO
+// ============================================================
+
+// material de agua: translúcido + brillante = parece de verdad
+function agua(opacidad = 0.78, tinte = 0x2aa7e0) {
+  return new THREE.MeshPhongMaterial({
+    color: tinte, transparent: true, opacity: opacidad,
+    shininess: 90, specular: 0xbfe9ff, flatShading: false, side: THREE.DoubleSide,
+  });
+}
+
+function piscinaReal(x, z) {
+  // ---------- VASO: suelo + paredes de azulejo (no macizo, para verse dentro) ----------
+  box(9.6, 0.3, 6.6, 0x1565a8, x, 0.15, z);                      // fondo azul hondo
+  box(9.8, 0.22, 6.8, 0xbfe3ef, x, 0.06, z);                     // solera clara bajo el agua
+  for (const s of [[0, -3.3, 9.6, 0.25], [0, 3.3, 9.6, 0.25], [-4.7, 0, 0.25, 6.6], [4.7, 0, 0.25, 6.6]]) {
+    box(s[2], 1.4, s[3], 0xaad9e8, x + s[0], 0.7, z + s[1]);     // paredes de azulejo
+  }
+  // ---------- AGUA translúcida y brillante ----------
+  const water = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.14, 6.5), agua(0.62, 0x35b6ec));
+  water.position.set(x, 1.28, z); sceneTmp.add(water); water.userData.water = true;
+  // brillos especulares fingidos (plano con ondas)
+  const sheen = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 6.4),
+    new THREE.MeshPhongMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.18, shininess: 120 }));
+  sheen.rotation.x = -Math.PI / 2; sheen.position.set(x, 1.57, z); sceneTmp.add(sheen);
+  // ---------- BORDE / CORPUS de cerámica ----------
+  const rim = 0xf1ece1;
+  box(11.4, 0.34, 0.7, rim, x, 1.66, z - 3.85);
+  box(11.4, 0.34, 0.7, rim, x, 1.66, z + 3.85);
+  box(0.7, 0.34, 7.6, rim, x - 5.65, 1.66, z);
+  box(0.7, 0.34, 7.6, rim, x + 5.65, 1.66, z);
+  // ---------- ESCALERA de acero ----------
+  const steel = new THREE.MeshLambertMaterial({ color: 0xd7dde3 });
+  for (const off of [-1.1, 1.1]) {
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.4, 8), steel);
+    rail.position.set(x - 3 + off, 2.1, z + 3.5); sceneTmp.add(rail);
+    const curve = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.08, 6, 10, Math.PI), steel);
+    curve.position.set(x - 3 + off, 3.3, z + 3.05); curve.rotation.y = Math.PI / 2; sceneTmp.add(curve);
+  }
+  for (let st = 0; st < 3; st++) box(2.2, 0.08, 0.2, 0xd7dde3, x - 3, 2.5 - st * 0.55, z + 3.35 - st * 0.18);
+  // ---------- CASCADA de roca con agua cayendo ----------
+  const rockC = 0x8d8577;
+  for (let r = 0; r < 4; r++) {
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7 + (r % 2) * 0.35, 0), M(rockC));
+    rock.position.set(x - 3.6 + r * 2.4, 0.7 + (r % 2) * 0.25, z - 4.1); rock.rotation.y = r; sceneTmp.add(rock);
+  }
+  const ledge = box(4.2, 0.4, 1.4, rockC, x - 0.2, 2.25, z - 4.2); ledge.rotation.x = -0.25;
+  const fall = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.1, 0.18), agua(0.55, 0x8fd8f5));
+  fall.position.set(x - 0.2, 1.15, z - 3.95); sceneTmp.add(fall); fall.userData.water = true;
+  const splash = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 1.1), new THREE.MeshPhongMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.5, shininess: 100 }));
+  splash.rotation.x = -Math.PI / 2; splash.position.set(x - 0.2, 1.58, z - 3.2); sceneTmp.add(splash);
+  glow(4, 0.25, 1.2, 0xcdeeff, x - 0.2, 2.45, z - 4.1); // cresta iluminada
+  // ---------- JACUZZI con agua y burbujas (vaso hondo: te puedes meter) ----------
+  const jz = z + 1;
+  box(3.4, 0.25, 3.4, 0x0e6e93, x + 8.2, 0.35, jz);        // fondo
+  box(3.7, 1.0, 0.28, 0xb9b2a4, x + 8.2, 0.6, jz - 1.7);
+  box(3.7, 1.0, 0.28, 0xb9b2a4, x + 8.2, 0.6, jz + 1.7);
+  box(0.28, 1.0, 3.7, 0xb9b2a4, x + 8.2 - 1.7, 0.6, jz);
+  box(0.28, 1.0, 3.7, 0xb9b2a4, x + 8.2 + 1.7, 0.6, jz);
+  const jwater = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.18, 18), agua(0.7, 0x36c1e8));
+  jwater.position.set(x + 8.2, 0.95, jz); sceneTmp.add(jwater); jwater.userData.water = true;
+  for (let b = 0; b < 7; b++) {
+    const bu = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 5), new THREE.MeshPhongMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }));
+    bu.position.set(x + 8.2 + Math.cos(b) * 0.9, 1.0 + (b % 3) * 0.08, jz + Math.sin(b) * 0.9); sceneTmp.add(bu);
+    bu.userData.bubble = b;
+  }
+  // ---------- TARIMA de madera alrededor ----------
+  const deck = 0xb5793f;
+  box(20, 0.12, 12.5, deck, x + 1, 0.06, z + 0.6);
+  // líneas de la tarima
+  for (let lx = -8; lx <= 10; lx += 1.6) box(0.06, 0.13, 12.5, 0x8a5a2b, x + 1 + lx, 0.07, z + 0.6);
+  // ---------- TUMBONAS + SOMBRILLA ----------
+  for (const tx of [x - 7.6, x - 7.6]) {
+    box(1.1, 0.35, 2.3, 0xf5f1e8, tx, 0.5, z + 1.4);
+    const back = box(1.1, 0.12, 1.1, 0xf5f1e8, tx, 0.95, z + 0.35); back.rotation.x = -0.6;
+    box(1.1, 0.1, 0.6, 0xef5350, tx, 0.66, z + 2.3); // toalla
+  }
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 3, 6), M(0x8a5a2b));
+  pole.position.set(x - 7.6, 1.5, z + 5); sceneTmp.add(pole);
+  const umb = new THREE.Mesh(new THREE.ConeGeometry(2, 0.9, 10), M(0xffffff)); umb.position.set(x - 7.6, 3.1, z + 5); sceneTmp.add(umb);
+  const umb2 = new THREE.Mesh(new THREE.ConeGeometry(1.86, 0.72, 5), M(0xef5350)); umb2.position.set(x - 7.6, 3.16, z + 5); sceneTmp.add(umb2);
+}
+
+function casaReal(x, z, w, h, d, wall, roofC, opts = {}) {
+  const bodyH = h * 0.6, roofH = h * 0.4;
+  box(w, bodyH, d, wall, x, bodyH / 2 + 0.2, z);
+  box(w + 0.26, 0.55, d + 0.26, 0xb9b2a4, x, 0.38, z);          // zócalo de piedra
+  techoGable(x, z, w, d, roofH, roofC);
+  chimenea(x + w * 0.32, bodyH + roofH * 0.25, z - d * 0.2);
+  const fz = z + d / 2;
+  // buhardilla
+  box(2.1, 1.5, 1.5, 0xe9e3d7, x, bodyH + roofH * 0.45, fz - 0.1);
+  glow(1.2, 1.1, 0.12, 0x9fc8e8, x, bodyH + roofH * 0.45, fz + 0.72);
+  // porche
+  box(w * 0.74, 0.18, 2.3, 0xa4784e, x, 0.32, fz + 1.15);
+  for (const px of [-w * 0.31, w * 0.31]) box(0.24, 2.5, 0.24, 0xf5f1e8, x + px, 1.5, fz + 2);
+  box(w * 0.8, 0.22, 2.7, roofC, x, 2.85, fz + 1.15);
+  for (const px of [-w * 0.31, w * 0.31]) box(0.07, 0.7, 0.07, 0x3f3630, x + px, 2.4, fz + 2.25);
+  box(2.1, 0.2, 1.1, 0xb9b2a4, x, 0.12, fz + 2.9);              // escalón
+  // puerta + ventanas
+  box(1.4, 2.2, 0.16, 0x4a3626, x, 1.5, fz + 0.06);
+  box(0.13, 0.13, 0.22, 0xffd97a, x + 0.5, 1.5, fz + 0.16);
+  ventana(x - w * 0.3, bodyH * 0.62, fz + 0.06, 1.5, 1.7);
+  ventana(x + w * 0.3, bodyH * 0.62, fz + 0.06, 1.5, 1.7);
+  if (opts.mansion) {                                           // 2ª fila de ventanales (3 hab con baño)
+    glow(1.4, 1.5, 0.12, 0xffe9b8, x - w * 0.3, bodyH - 0.9, fz + 0.07);
+    glow(1.4, 1.5, 0.12, 0xffe9b8, x + w * 0.3, bodyH - 0.9, fz + 0.07);
+    ventana(x, bodyH + 1.6, fz - 0.05, 1.4, 1.4);               // ojo de buey frontal alto
+  }
+  // seto + buzón
+  for (let s = 0; s < 3; s++) {
+    const bush = new THREE.Mesh(new THREE.SphereGeometry(0.6, 6, 5), M(0x2e7d32));
+    bush.position.set(x - w * 0.52 + s * 1.45, 0.55, fz + 4.6); sceneTmp.add(bush);
+  }
+  box(0.15, 1.0, 0.15, 0x444a55, x + w * 0.58, 0.7, fz + 5);
+  box(0.44, 0.36, 0.3, 0xc0392b, x + w * 0.58, 1.25, fz + 5);
+  return fz;
+}
+
+// ============================================================
+// CIUDAD — edificios y CASAS Mezclados a lo largo de la avenida,
+// cada casa con su PATIO vallado.
+// ============================================================
+export function buildCity(scene, cityIdx, opts) {
+  sceneTmp = scene;
+  const colliders = [];
+  const interactables = [];
+  const neighbors = [];
+  const blk = (x, z, w, d) => colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+
+  // ---------- SUELO ----------
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 200), M(0x55a05e));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = 0.02; scene.add(ground);
+
+  // ---------- CALLES ----------
+  const road = (x, z, w, d) => box(w, 0.12, d, 0x333a42, x, 0.06, z);
+  road(0, -2, 240, 13);                                   // avenida principal
+  for (let x = -118; x < 120; x += 7) box(3.2, 0.14, 0.35, 0xf7d774, x, 0.075, -2);
+  road(-84, 34, 8, 86); road(84, 34, 8, 86);              // calles verticales
+  for (let z = -4; z < 74; z += 7) { box(0.35, 0.14, 2.8, 0xf7d774, -84, 0.075, z); box(0.35, 0.14, 2.8, 0xf7d774, 84, 0.075, z); }
+  road(0, 74, 240, 8);                                     // calle trasera
+  for (const cx of [-84, 84]) for (let s = -4; s <= 4; s++) box(7.4, 0.14, 0.8, 0xdde3ea, cx, 0.08, -2 + s * 1.4); // pasos de cebra
+  // aceras
+  {
+    box(240, 0.22, 4.6, 0x9aa2ad, 0, 0.11, -10.6);
+    box(240, 0.22, 4.6, 0x9aa2ad, 0, 0.11, 6.6);
+    box(240, 0.22, 4.2, 0x9aa2ad, 0, 0.11, 69.4);
+  }
+  for (let x = -108; x <= 112; x += 24) for (const sz of [-12.4, 8.4]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 4.4, 6), M(0x444a55));
+    pole.position.set(x, 2.2, sz); scene.add(pole);
+    glow(0.45, 0.3, 0.45, 0xffe9a8, x, 4.55, sz);
+    blk(x, sz, 0.7, 0.7);
+  }
+  // líneas blancas de borde en la avenida (por encima del asfalto)
+  box(240, 0.05, 0.4, 0xe8edf2, 0, 0.135, -8.2);
+  box(240, 0.05, 0.4, 0xe8edf2, 0, 0.135, 4.2);
+  // SEMÁFOROS en los cruces de la avenida
+  for (const sx of [-88.5, -79.5, 79.5, 88.5]) {
+    const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 4.6, 6), M(0x2d3440));
+    sp.position.set(sx, 2.3, -9.8); scene.add(sp);
+    box(0.7, 1.9, 0.55, 0x1a2028, sx, 4.6, -9.8);
+    glow(0.42, 0.42, 0.1, 0xff4d4d, sx, 5.2, -10.1);
+    glow(0.42, 0.42, 0.1, 0xffd24d, sx, 4.6, -10.1);
+    glow(0.42, 0.42, 0.1, 0x4dff88, sx, 4.0, -10.1);
+    blk(sx, -9.8, 0.7, 0.7);
+  }
+  // paso de cebra frente al camino de la mansión (calle trasera)
+  for (let s = -3; s <= 3; s++) box(1, 0.05, 5.4, 0xdde3ea, -16 + s * 1.7, 0.135, 74);
+  // stop pintado en la calle trasera
+  box(4.5, 0.05, 1.1, 0xffffff, -16, 0.135, 69.2);
+
+  // ---------- SOLERA NORTE: edificios y casas ALTERNADOS ----------
+  const DOORZ_N = -21 + 9;   // frente norte (z de la calle -15); fachadas miran a +z hacia la avenida
+  const hotel = { x: -96, w: 26, d: 18, h: 9.6 };
+  edificioReal(hotel.x, -30, hotel.w, hotel.h, hotel.d, { wall: 0xd98ca6, trim: 0x8e4a63, floors: 2, name: 'Hotel La Estrella', awning: 0xb71c1c });
+  blk(hotel.x, -30, hotel.w + 1, hotel.d + 1);
+  interactables.push({ type: 'door', key: 'hotel-lobby', label: 'Entrar al Hotel "La Estrella"', pos: new THREE.Vector3(hotel.x, 0, -19.4),
+    info: 'Hotel de 2 pisos con 8 habitaciones (una por hermana). Planta baja: recepción y 4 cuartos. Sube las escaleras para las otras 4.' });
+
+  casaReal(-66, -30, 12, 8.5, 11, 0xc9b8a3, 0x6d4037); patio(-66, -24.2, 15, 10, { colliders });
+  blk(-66, -30, 12.5, 11.5);
+  interactables.push({ type: 'door', key: 'casa-0', label: 'Entrar a casa de ' + ((opts.casas || [])[0]?.name || 'la familia'), pos: new THREE.Vector3(-66, 0, -17.5), info: 'Una casa del barrio con su patio.' });
+
+  const dulce = { x: -36, w: 18, d: 16, h: 14 };
+  edificioReal(dulce.x, -30, dulce.w, dulce.h, dulce.d, { wall: 0xffc9e3, trim: 0xd1567f, floors: 3, name: 'Dulcería', awning: 0xef5350, shopTint: 0xffd9e8 });
+  blk(dulce.x, -30, dulce.w + 1, dulce.d + 1);
+  interactables.push({ type: 'door', key: 'dulceria', label: 'Entrar a la Dulcería', pos: new THREE.Vector3(dulce.x, 0, -21.4), info: 'Tienda de dulces de 3 pisos: caramelos, chocolates y nubes de azúcar.' });
+
+  casaReal(-6, -30, 12, 8.5, 11, 0xa3b8c9, 0x4a617c); patio(-6, -24.2, 15, 10, { colliders });
+  blk(-6, -30, 12.5, 11.5);
+  interactables.push({ type: 'door', key: 'casa-1', label: 'Entrar a casa de ' + ((opts.casas || [])[1]?.name || 'la familia'), pos: new THREE.Vector3(-6, 0, -21), info: 'Una casa del barrio con su patio.' });
+
+  const farma = { x: 24, w: 22, d: 16, h: 9.8 };
+  edificioReal(farma.x, -30, farma.w, farma.h, farma.d, { wall: 0x9ad1c8, trim: 0x2f6d63, floors: 2, name: 'Farmacia de Otro Mundo', awning: 0x2e7d32, shopTint: 0xc8f0e8 });
+  blk(farma.x, -30, farma.w + 1, farma.d + 1);
+  interactables.push({ type: 'door', key: 'farmacia', label: 'Entrar a la Farmacia', pos: new THREE.Vector3(farma.x, 0, -21.4), info: 'Pociones, hierbas imposibles y medicinas de otro mundo.' });
+
+  casaReal(52, -30, 12, 8.5, 11, 0xc9a3a3, 0x8a4a4a); patio(52, -24.2, 15, 10, { colliders });
+  blk(52, -30, 12.5, 11.5);
+  interactables.push({ type: 'door', key: 'casa-2', label: 'Entrar a casa de ' + ((opts.casas || [])[2]?.name || 'la familia'), pos: new THREE.Vector3(52, 0, -21), info: 'Una casa del barrio con su patio.' });
+
+  const gym = { x: 78, w: 22, d: 18, h: 9.6 };
+  edificioReal(gym.x, -30, gym.w, gym.h, gym.d, { wall: 0xb0b7c4, trim: 0x5b6472, floors: 2, name: 'Gimnasio', awning: 0xef8c3a });
+  blk(gym.x, -30, gym.w + 1, gym.d + 1);
+  interactables.push({ type: 'door', key: 'gimnasio', label: 'Entrar al Gimnasio', pos: new THREE.Vector3(gym.x, 0, -19.4), info: 'Gimnasio de 2 pisos: pesas, ring y clases.' });
+
+  casaReal(104, -30, 12, 8.5, 11, 0xb0c9a3, 0x4f7a44); patio(104, -24.2, 15, 10, { colliders });
+  blk(104, -30, 12.5, 11.5);
+  interactables.push({ type: 'door', key: 'casa-3', label: 'Entrar a casa de ' + ((opts.casas || [])[3]?.name || 'la familia'), pos: new THREE.Vector3(104, 0, -21), info: 'Una casa del barrio con su patio.' });
+
+  // ---------- SOLERA SUR: casas + TU mansión en el medio ----------
+  const southXs = [-88, -64, -40, -16, 8, 32, 56, 80];
+  const swim = [];   // zonas de agua en las que se puede NADAR
+  let casaN = 4;     // numeración de residentes de casa (0-3 son las del norte)
+  southXs.forEach((sx, i) => {
+    const isM = i === 3; // mansión del medio
+    if (isM) {
+      casaReal(sx, 40, 17, 10.5, 13.5, 0xa4744e, 0x5d4037, { mansion: true });
+      const tag = makeTag('TU MANSION', '#ffd97a'); tag.scale.set(4.6, 1, 1); tag.position.set(sx, 11.4, 40); scene.add(tag);
+      blk(sx, 40, 17.5, 14);
+      // patio grande de la mansión (más ancho): PISCINA REALISTA con cascada + jacuzzi
+      patio(sx, 47.4, 21, 17, { colliders, grassC: 0x63b45f });
+      piscinaReal(sx - 1.5, 57);
+      swim.push({ x: sx - 1.5, z: 57, w: 9, d: 6, feet: 0.5, pool: true });      // ¡piscina!
+      swim.push({ x: sx + 6.7, z: 58, w: 2.9, d: 2.9, feet: 0.45 });              // jacuzzi
+      blk(sx - 2.5, 52.8, 4.4, 1.2);       // rocas de la cascada
+      interactables.push({ type: 'door', key: 'mansion', label: 'Entrar a tu mansión', pos: new THREE.Vector3(sx, 0, 53.2),
+        info: '¡Tu mansión de madera! Patio con piscina y cascada, jacuzzi, 3 habitaciones con baño y vestidor, sala de juegos, 2 cocinas, 3 comedores, 4 salas de estar y 4 pisos para invitados.' });
+    } else {
+      const ci = casaN++;
+      const vecino = (opts.casas || [])[ci] || null;
+      casaReal(sx, 40, 11, 8, 10.5, [0xc9c1a3, 0xc9a3c2, 0xc9b8a3, 0xa3b8c9][i % 4], [0x6d4037, 0x4a617c, 0x8a4a4a, 0x4f7a44][i % 4]);
+      patio(sx, 45.8, 13, 10, { colliders });
+      blk(sx, 40, 11.5, 11);
+      interactables.push({ type: 'door', key: 'casa-' + ci, label: vecino ? 'Entrar a casa de ' + vecino.name : 'Entrar a la casa',
+        pos: new THREE.Vector3(sx, 0, 49), info: vecino ? 'Vivienda de ' + vecino.name + '.' : 'Una casita del barrio.' });
+    }
+  });
+
+  // ---------- PARQUE (Ciudad 2) ----------
+  if (cityIdx === 1) {
+    box(26, 0.16, 50, 0x3d9a52, 104, 0.09, 30);
+    const pond = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 0.5, 20), M(0x39a0e8)); pond.position.set(104, 0.3, 36); scene.add(pond); blk(104, 36, 10.5, 10.5);
+    box(3.6, 0.9, 1.1, 0x8a5f3e, 98, 0.6, 24); box(3.6, 0.9, 1.1, 0x8a5f3e, 110, 0.6, 44);
+    for (let i = 0; i < 5; i++) {
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 2.2, 6), M(0x6d4c2f)); tr.position.set(97 + (i % 3) * 7, 1.2, 12 + i * 9); scene.add(tr);
+      const lv = new THREE.Mesh(new THREE.SphereGeometry(2, 7, 6), M(0x2e8b40)); lv.position.set(97 + (i % 3) * 7, 3.4, 12 + i * 9); scene.add(lv);
+    }
+    const t = makeTag('Parque', '#b8f0c0'); t.scale.set(3.4, 0.9, 1); t.position.set(104, 5, 12); scene.add(t);
+    interactables.push({ type: 'info', label: 'Parque de la Ciudad', pos: new THREE.Vector3(96, 0, 16), text: 'Un parque con estanque, bancos y árboles. El paseo perfecto para relajarte en tu nueva ciudad.' });
+  }
+
+  // ---------- ESTATUA DEL ARQUERO (Ciudad 3) ----------
+  if (cityIdx === 2) {
+    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(8, 8.4, 0.24, 26), M(0x9aa7b8)); plaza.position.set(-104, 0.13, 26); scene.add(plaza);
+    box(2.4, 1.3, 2.4, 0x6b7c8c, -104, 0.75, 26);
+    const archer = makeDoll({ gender: 'chico', hair: 0, outfit: 1, outfitColor: 0xd9c26a, hairColor: 0xc9a84a, scale: 1.8 });
+    archer.position.set(-104, 1.4, 26); scene.add(archer);
+    const bowR = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.12, 6, 18, Math.PI), M(0xd9c26a));
+    bowR.position.set(-104, 3.6, 28.4); bowR.rotation.x = Math.PI / 2; scene.add(bowR);
+    box(0.16, 0.16, 3.2, 0xffd97a, -104, 3.6, 28.6);
+    const t = makeTag('El Gran Arquero', '#ffe9a8'); t.scale.set(4.2, 1, 1); t.position.set(-104, 7, 26); scene.add(t);
+    blk(-104, 26, 3, 3);
+    interactables.push({ type: 'info', label: 'Estatua del Gran Arquero', pos: new THREE.Vector3(-104, 0, 32), text: 'La leyenda dice que el Gran Arquero protegió esta ciudad con su última flecha. Nunca falla un deseo hecho frente a ella.' });
+  }
+
+  // ---------- ÁRBOLES ----------
+  const rand = mulberry32(cityIdx * 7 + 23);
+  const blocked = (x, z) => {
+    if (z > -42 && z < 12) return true;             // franja de edificios/avenida
+    if (z > 32 && z < 58 && x > -112) return true;  // franja de casas sur + patios
+    if (Math.abs(x) < 8 && z > 58) return true;     // camino mansión
+    if (cityIdx === 1 && x > 90 && z > 4) return true;
+    if (cityIdx === 2 && Math.hypot(x + 104, z - 26) < 11) return true;
+    return false;
+  };
+  for (let i = 0; i < 46; i++) {
+    const x = -116 + rand() * 232, z = -64 + rand() * 156;
+    if (blocked(x, z)) continue;
+    if (Math.hypot(x + 40, z - 13) < 14) continue;         // clearing del punto de partida
+    if (Math.abs(x + 16) < 26 && z > 46 && z < 86) continue; // dejar libre el frente de la mansión
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 2.6, 6), M(0x6d4c2f)); tr.position.set(x, 1.3, z); scene.add(tr);
+    const lv = new THREE.Mesh(new THREE.ConeGeometry(2.2, 4.4, 7), M(0x2e8b40)); lv.position.set(x, 4.4, z); scene.add(lv);
+    blk(x, z, 1, 1);
+  }
+
+  // ---------- VECINOS paseando por la acera sur ----------
+  (opts.vecinos || []).forEach((v, i) => {
+    const doll = makeDoll({ gender: v.gender ?? 'chica', hair: v.hair, hairColor: v.hairColor ?? 0x3b2b20, outfit: v.outfit, outfitColor: v.color, face: v.face });
+    const x0 = -60 + i * 42, z = 8.2;
+    doll.position.set(x0, 0.24, z); scene.add(doll);
+    const tag = makeTag(v.name, '#cfe3ff'); tag.scale.set(2.2, 0.55, 1); tag.position.y = 2.5; doll.add(tag);
+    neighbors.push({ doll, from: x0 - 15, to: x0 + 15, t: rand(), speed: 0.35 + rand() * 0.4 });
+    interactables.push({ type: 'npc', label: v.name, pos: doll.position, getText: () => {
+      v.__n = (v.__n ?? -1) + 1;
+      return v.__n === 0 ? v.line : (opts.saludos[v.__n % opts.saludos.length] ?? v.line);
+    } });
+  });
+
+  // límites del mundo (solo si esta ciudad es TODO el mundo; en mundo abierto los pone buildWorld)
+  if (opts.bounds !== false) {
+    blk(0, -99, 240, 1.2); blk(0, 99, 240, 1.2); blk(-119.4, 0, 1.2, 200); blk(119.4, 0, 1.2, 200);
+  }
+
+  return { colliders, interactables, neighbors, swim, spawn: { x: -40, z: 13, yaw: Math.PI } };
+}
+
+// ============================================================
+// MUNDO ABIERTO: las TRES ciudades en el mismo mapa, unidas
+// por una gran autopista, con campos, árboles y colinas entre ellas.
+// ============================================================
+export function buildWorld(scene, chosenIdx, opts) {
+  sceneTmp = scene;
+  const SLOT = [-420, 0, 420]; // centro en X de cada ciudad
+
+  // suelo gigante del mundo
+  const world = new THREE.Mesh(new THREE.PlaneGeometry(1500, 900), M(0x5fae6a));
+  world.rotation.x = -Math.PI / 2; scene.add(world);
+
+  // gran autopista que recorre todo (misma línea que las avenidas)
+  box(1250, 0.1, 12.5, 0x3a4048, 0, 0.11, -2);
+  for (let x = -620; x < 625; x += 9) box(4, 0.06, 0.4, 0xf7d774, x, 0.18, -2);
+  box(1250, 0.06, 0.35, 0xe8edf2, 0, 0.17, -8.1);
+  box(1250, 0.06, 0.35, 0xe8edf2, 0, 0.17, 4.1);
+
+  const colliders = [];
+  const interactables = [];
+  const neighbors = [];
+  const swim = [];   // zonas de agua transitables (piscinas) en coords de mundo
+  const blkW = (x, z, w, d) => colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+
+  // campo entre ciudades: árboles, colinas, granjas sueltas
+  const rand = mulberry32(chosenIdx * 7 + 101);
+  const nearCity = (x, z) => SLOT.some((sx) => Math.abs(x - sx) < 128 && z > -78 && z < 102);
+  for (let i = 0; i < 170; i++) {
+    const x = -700 + rand() * 1400, z = -160 + rand() * 340;
+    if (Math.abs(z + 2) < 10 || nearCity(x, z)) continue;
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 2.8, 6), M(0x6d4c2f));
+    tr.position.set(x, 1.4, z); scene.add(tr);
+    const lv = new THREE.Mesh(new THREE.ConeGeometry(2.3, 4.6, 7), M(0x2e8b40));
+    lv.position.set(x, 4.7, z); scene.add(lv);
+    blkW(x, z, 1, 1);
+  }
+  for (let i = 0; i < 9; i++) {
+    const x = -680 + rand() * 1360, z = (rand() > 0.5 ? 1 : -1) * (150 + rand() * 120);
+    const hill = new THREE.Mesh(new THREE.SphereGeometry(34 + rand() * 26, 10, 6), M(0x4e9a5a));
+    hill.scale.y = 0.28; hill.position.set(x, 0, z); scene.add(hill);
+    if (Math.abs(x) > 140) blkW(x, z, 40, 20);
+  }
+  // alguna granja aislada entre ciudades
+  for (const fx of [-215, 205]) {
+    box(10, 5, 8, 0xc9a3a3, fx, 2.7, 60);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(7.6, 3.4, 4), M(0x8a4a4a));
+    roof.position.set(fx, 6.8, 60); roof.rotation.y = Math.PI / 4; scene.add(roof);
+    box(1.6, 2.6, 0.2, 0x4a3626, fx, 1.5, 64.1);
+    blkW(fx, 60, 10.5, 8.5);
+    for (let s = 0; s < 7; s++) {
+      const f = box(0.14, 1.1, 0.14, 0x7a5a35, fx - 6.5 + s * 2.2, 0.6, 70);
+      if (s < 6) box(2.2, 0.1, 0.1, 0x7a5a35, fx - 5.4 + s * 2.2, 0.95, 70);
+    }
+    interactables.push({ type: 'info', label: 'Granja del Camino', pos: new THREE.Vector3(fx, 0, 66), text: 'Una granja entre ciudades. El granjero te regala naranjas si pasas a saludar. El mundo es más grande que tu ciudad: ¡explora!' });
+  }
+
+  // las 3 ciudades
+  let spawn = null;
+  (opts.names || ['Ciudad 1', 'Ciudad 2', 'Ciudad 3']);
+  const names = opts.names || ['Ciudad 1', 'Ciudad 2', 'Ciudad 3'];
+  for (let i = 0; i < 3; i++) {
+    const off = SLOT[i];
+    const g = new THREE.Group();
+    g.position.set(off, 0, 0);
+    scene.add(g);
+    const misVecinos = (opts.vecinos || []).filter((_, k) => k % 3 === i);
+    const d = buildCity(g, i, { vecinos: misVecinos, saludos: opts.saludos, casas: opts.casas, bounds: false });
+    d.colliders.forEach((c) => { c.minX += off; c.maxX += off; });
+    (d.swim || []).forEach((s) => swim.push({ x: s.x + off, z: s.z, w: s.w, d: s.d, feet: s.feet, pool: s.pool }));
+    d.interactables.forEach((t) => {
+      t.pos = new THREE.Vector3(t.pos.x + off, 0, t.pos.z);
+      if (t.follow) t.off = off; // vecino paseante: su zona se actualiza cada fotograma
+    });
+    colliders.push(...d.colliders);
+    interactables.push(...d.interactables);
+    neighbors.push(...d.neighbors);
+
+    // cartel de BIENVENIDA al borde sur de cada ciudad (se ve desde la calle)
+    const pue = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 2.8, 7), new THREE.MeshLambertMaterial({ color: 0x6d4c2f }));
+    pue.position.set(off, 1.4, 79); scene.add(pue);
+    box(11, 1.9, 0.35, 0x245c33, off, 3.6, 79);
+    const wt = makeTag(names[i], '#ffffff');
+    wt.scale.set(7.5, 1.8, 1); wt.position.set(off, 3.6, 79.4); scene.add(wt);
+    const dt = makeTag('Estás en: ' + names[i], '#b8f0c0');
+    dt.scale.set(6, 1.4, 1); dt.position.set(off, 5.4, 79); scene.add(dt);
+
+    if (i === chosenIdx) spawn = { x: d.spawn.x + off, z: d.spawn.z, yaw: d.spawn.yaw };
+  }
+  if (!spawn) spawn = { x: SLOT[chosenIdx] - 40, z: 13, yaw: Math.PI };
+
+  // límites del mundo abierto
+  blkW(0, -420, 1500, 2); blkW(0, 420, 1500, 2); blkW(-740, 0, 2, 900); blkW(740, 0, 2, 900);
+
+  return { colliders, interactables, neighbors, swim, spawn, cityCenters: SLOT, names };
+}
+
+// ============================================================
+// HOTEL (interior): RECEPCIÓN + PASILLO + 4 HABITACIONES por piso
+// ============================================================
+export function buildHotelFloor(scene, floor) {
+  sceneTmp = scene;
+  const colliders = [];
+  const interactables = [];
+  const blk = (x, z, w, d) => colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+  const W = 44, D = floor === 0 ? 36 : 26;
+
+  // suelo + alfombra
+  box(W, 0.2, D, floor === 0 ? 0x8a6a52 : 0x7a5c48, 0, 0.1, 0);
+  box(W - 6, 0.06, 26, 0xb71c1c, 0, 0.22, floor === 0 ? 4 : 0); // pasillo/albrera central
+  box(14, 0.06, 10, 0x93414f, 0, 0.23, floor === 0 ? 12.5 : 7);
+  // paredes exteriores
+  box(W, 4.6, 0.7, 0x9b7d63, 0, 2.3, -D / 2);
+  box(0.7, 4.6, D, 0x9b7d63, -W / 2, 2.3, 0);
+  box(0.7, 4.6, D, 0x9b7d63, W / 2, 2.3, 0);
+  if (floor === 0) {
+    box(W / 2 - 2.4, 4.6, 0.7, 0x9b7d63, -W / 4 - 1.2, 2.3, D / 2);
+    box(W / 2 - 2.4, 4.6, 0.7, 0x9b7d63, W / 4 + 1.2, 2.3, D / 2);
+    const ex = makeTag('SALIDA a la calle (E)', '#b8f0c0'); ex.scale.set(4, 0.8, 1); ex.position.set(0, 3.1, D / 2 - 0.7); scene.add(ex);
+    interactables.push({ type: 'exit', label: 'Salir del hotel', pos: new THREE.Vector3(0, 0, D / 2 - 1.6) });
+  } else {
+    box(W, 4.6, 0.7, 0x9b7d63, 0, 2.3, D / 2);
+    // hueco de la escalera
+    box(4, 4.6, 0.7, 0x9b7d63, -6, 2.3, D / 2);
+    box(W / 2 - 4, 4.6, 0.7, 0x9b7d63, W / 4 + 2, 2.3, D / 2);
+    const dn = makeTag('Bajar a recepcion (E)', '#ffe9a8'); dn.scale.set(3.6, 0.75, 1); dn.position.set(2, 3.1, D / 2 - 0.7); scene.add(dn);
+    interactables.push({ type: 'stairs-down', label: 'Bajar a recepción', pos: new THREE.Vector3(2, 0, D / 2 - 1.6) });
+    box(3.6, 0.06, 3, 0x6b4a2f, 2, 0.24, D / 2 - 1.2);
+  }
+  blk(0, -D / 2 - 1, W, 2); blk(-W / 2 - 1, 0, 2, D); blk(W / 2 + 1, 0, 2, D);
+  if (floor === 1) { blk(-W / 4 - 1, D / 2, W / 2 - 4, 1.5); blk(W / 4 + 2, D / 2, W / 2 - 2, 1.5); }
+
+  // techo + lámparas de techo
+  box(W, 0.3, D, 0x4a3c30, 0, 4.9, 0);
+  for (let lx = -16; lx <= 16; lx += 8) glow(1.2, 0.24, 1.2, 0xffe9a8, lx, 4.55, floor === 0 ? 5 : -2);
+
+  const ROOMS = floor === 0
+    ? [['Zamira', '¡Hola! Soy Zamira, la mayor. Esta es mi habitación, bienvenido/a.'],
+       ['Alomino', 'Soy Alomino. Me gusta coser junto a la ventana de mi cuarto.'],
+       ['Rodolfo', 'Rodolfo, encantada. Desde mi patio interior se ve la piscina de tu mansión.'],
+       ['Razamia', '¡Razamia! Si necesitas algo de noche, llama a mi puerta.']]
+    : [['Crosomio', 'De noche escucho la lluvia desde aquí. Siéntate, tengo galletas.'],
+       ['Oracia', 'Oracia. Mi habitación es la del piano: siéntate y toca conmigo.'],
+       ['Hotaru', '¡Hotaru! Esta cama es la más mullida de las ocho, ¿eh?'],
+       ['Hikuari', 'Soy Hikuari, la más pequeña. ¡Mi cuarto tiene juguetes!']]
+  const centers = [-16.5, -5.5, 5.5, 16.5], partXs = [-11, 0, 11];
+  const backZ = -D / 2 + 5.5;               // centro de las habitaciones
+  const wallZ = -D / 2 + 11;                // pared del pasillo
+
+  // tabiques de habitaciones
+  for (const px of partXs) { box(0.5, 4.2, 11, 0xb08a5a, px, 2.2, backZ); blk(px, backZ, 0.6, 11); }
+  // pared del pasillo con 4 puertas abiertas (huecos de 3.2)
+  const segs = [[-W / 2, centers[0] - 1.6], [centers[0] + 1.6, centers[1] - 1.6], [centers[1] + 1.6, centers[2] - 1.6], [centers[2] + 1.6, centers[3] - 1.6], [centers[3] + 1.6, W / 2]];
+  for (const [a, b] of segs) { box(b - a, 4.2, 0.5, 0xb08a5a, (a + b) / 2, 2.2, wallZ); blk((a + b) / 2, wallZ, b - a, 0.7); }
+  // marcos de puerta
+  for (const c of centers) { box(3.4, 0.25, 0.7, 0x5d4037, c, 2.9, wallZ); }
+
+  centers.forEach((cx, r) => {
+    const [nombre, frase] = ROOMS[r];
+    const t = makeTag('Hab. ' + (r + 1 + floor * 4) + ' — ' + nombre, '#ffe9a8');
+    t.scale.set(3.4, 0.65, 1); t.position.set(cx, 3.5, wallZ + 0.6); scene.add(t);
+    // CAMA con cabecero, manta y almohada
+    box(3, 0.5, 4.4, 0xf2ede4, cx - 1.2, 0.45, -D / 2 + 2.9);            // somier
+    box(3, 0.3, 4.5, 0x93414f, cx - 1.2, 0.72, -D / 2 + 3.4);            // manta
+    box(3, 0.22, 1.1, 0xffffff, cx - 1.2, 0.85, -D / 2 + 1.1);           // almohada
+    box(3.3, 1.7, 0.35, 0x5d4037, cx - 1.2, 0.85, -D / 2 + 0.55);        // cabecero madera
+    blk(cx - 1.2, -D / 2 + 2.9, 3.4, 4.8);
+    // mesita de noche + lámpara
+    box(0.9, 0.8, 0.9, 0x6b4a2f, cx + 1.1, 0.6, -D / 2 + 1.2);
+    glow(0.4, 0.5, 0.4, 0xffd97a, cx + 1.1, 1.3, -D / 2 + 1.2);
+    blk(cx + 1.1, -D / 2 + 1.2, 1, 1);
+    // ventanal con cortinas
+    glow(2.8, 2, 0.12, 0x8fd0f7, cx + 0.4, 2.6, -D / 2 + 0.36);
+    box(0.45, 2.6, 0.16, 0xd8b4c8, cx - 1.2, 2.4, -D / 2 + 0.5);
+    box(0.45, 2.6, 0.16, 0xd8b4c8, cx + 2, 2.4, -D / 2 + 0.5);
+    // vestidor / armario
+    box(1.6, 3.1, 1.1, 0x7a5a35, cx + 3.4, 1.75, backZ + 1.6);
+    blk(cx + 3.4, backZ + 1.6, 1.8, 1.3);
+    // alfombrita
+    box(2, 0.05, 1.4, [0xef9a9a, 0xce93d8, 0x90caf9, 0x80cbc4][r], cx, 0.24, backZ + 1);
+    // la HERMANA en su cuarto
+    const doll = makeDoll({ gender: 'chica', hair: [5, 0, 2, 4][r], hairColor: [0x3b2b20, 0x141414, 0xd9a441, 0xb5533c][r], outfit: r % 2 === 0 ? 0 : 1, outfitColor: [0xef9a9a, 0xce93d8, 0x90caf9, 0x80cbc4][r], face: r % 4 });
+    doll.position.set(cx, 0.2, backZ + 1.2); scene.add(doll);
+    interactables.push({ type: 'npc', label: nombre, pos: doll.position, text: frase });
+  });
+
+  if (floor === 0) {
+    // RECEPCIÓN
+    box(6, 1.5, 1.9, 0x5d4037, -8, 1, 10);
+    box(6.4, 0.25, 2.2, 0x8a5f3e, -8, 1.85, 10);
+    glow(0.5, 0.4, 0.4, 0xffe9a8, -9.8, 2.2, 10);
+    const tr = makeTag('Recepcion', '#ffd97a'); tr.scale.set(2.4, 0.6, 1); tr.position.set(-8, 3.2, 10); scene.add(tr);
+    interactables.push({ type: 'info', label: 'Recepción', pos: new THREE.Vector3(-8, 0, 12.4), text: 'El mostrador de "La Estrella". En el libro de registro las 8 hermanas firman cada mañana. Las escaleras están a la derecha.' });
+    blk(-8, 10, 6.4, 2.3);
+    // macetas + candelabro
+    for (const mx of [-18, 18]) { box(1.1, 1, 1.1, 0x8f5e3c, mx, 0.7, 12); const b = new THREE.Mesh(new THREE.SphereGeometry(0.8, 7, 6), M(0x2e8b40)); b.position.set(mx, 2.1, 12); scene.add(b); blk(mx, 12, 1.2, 1.2); }
+    // ESCALERA a la planta alta (se sube pulsando E)
+    for (let st = 0; st < 9; st++) box(4.4, 0.32, 1.05, 0x6b4a2f, 16.5, 0.4 + st * 0.44, 15.4 - st * 1.0);
+    box(0.14, 1, 9.6, 0x4a4038, 14.4, 2.6, 11); box(0.14, 1, 9.6, 0x4a4038, 18.6, 2.6, 11);
+    const st1 = makeTag('Escaleras al 2° piso (E)', '#ffe9a8'); st1.scale.set(4.2, 0.7, 1); st1.position.set(16.5, 3.6, 16); scene.add(st1);
+    interactables.push({ type: 'stairs-up', label: 'Subir al 2° piso', pos: new THREE.Vector3(16.5, 0, 16.2) });
+    blk(16.5, 12.4, 4.6, 9);
+  }
+
+  const spawn = floor === 0 ? { x: 0, z: 8, yaw: Math.PI } : { x: 2, z: 6, yaw: Math.PI };
+  return { colliders, interactables, neighbors: [], spawn };
+}
+
+// ============================================================
+// Interiores sencillos: dulcería / farmacia / gimnasio / mansión
+// ============================================================
+export function buildSimpleInterior(scene, key, npcs) {
+  sceneTmp = scene;
+  const colliders = [];
+  const interactables = [];
+  const blk = (x, z, w, d) => colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+  const style = {
+    dulceria: { suelo: 0xf8bbd0, pared: 0xe891b0 },
+    farmacia: { suelo: 0xbfe6df, pared: 0x7fbcb4 },
+    gimnasio: { suelo: 0x8f9aa4, pared: 0x5f6f7a },
+    mansion: { suelo: 0xb08a5a, pared: 0x8a5f3e },
+  }[key] || { suelo: 0xcccccc, pared: 0x999999 };
+  const W = 28, D = 22;
+  box(W, 0.2, D, style.suelo, 0, 0.1, 0);
+  box(W, 4.4, 0.7, style.pared, 0, 2.2, -D / 2);
+  box(0.7, 4.4, D, style.pared, -W / 2, 2.2, 0);
+  box(0.7, 4.4, D, style.pared, W / 2, 2.2, 0);
+  box(W / 2 - 2.4, 4.4, 0.7, style.pared, -W / 4 - 1.2, 2.2, D / 2);
+  box(W / 2 - 2.4, 4.4, 0.7, style.pared, W / 4 + 1.2, 2.2, D / 2);
+  box(W, 0.3, D, 0x3a3230, 0, 4.7, 0);
+  for (let lx = -10; lx <= 10; lx += 5) glow(1, 0.22, 1, 0xffe9a8, lx, 4.45, 0);
+  blk(0, -D / 2 - 1, W, 2); blk(-W / 2 - 1, 0, 2, D); blk(W / 2 + 1, 0, 2, D);
+  const ex = makeTag('SALIDA (E)', '#b8f0c0'); ex.scale.set(2.6, 0.65, 1); ex.position.set(0, 3, D / 2 - 0.8); scene.add(ex);
+  interactables.push({ type: 'exit', label: 'Salir a la ciudad', pos: new THREE.Vector3(0, 0, D / 2 - 1.6) });
+
+  if (key === 'dulceria') {
+    for (let sh = 0; sh < 3; sh++) {
+      box(4, 2.6, 1.2, 0x8d6e63, -9 + sh * 9, 1.5, -8);
+      for (let j = 0; j < 4; j++) glow(0.7, 0.7, 0.4, [0xef5350, 0xffee58, 0x66bb6a, 0xab47bc][(sh + j) % 4], -10.4 + sh * 9 + j * 1, 2.1 + (j % 2) * 0.9, -7.2);
+      blk(-9 + sh * 9, -8, 4.2, 1.5);
+    }
+    box(7, 1.2, 1.8, 0xd1567f, 0, 0.8, 4); blk(0, 4, 7, 2);
+    glow(2, 0.6, 0.3, 0xffd9e8, 0, 1.5, 3.4);
+    interactables.push({ type: 'info', label: 'Mostrador de dulces', pos: new THREE.Vector3(0, 0, 5.8), text: 'Caramelos de todos los colores, chocolates y nubes recién hechas. Vera te regala una bolsa de bienvenida.' });
+  } else if (key === 'farmacia') {
+    box(W - 4, 1.1, 0.9, 0x00695c, 0, 2.2, -10.1);
+    for (let sh = 0; sh < 9; sh++) glow(1, 1.7, 0.4, [0x4fc3f7, 0xba68c8, 0xffb74d, 0x81c784][sh % 4], -10.5 + sh * 2.6, 3.2, -9.6);
+    box(7, 1.2, 1.8, 0x2f6d63, 0, 0.8, 4); blk(0, 4, 7, 2);
+    interactables.push({ type: 'info', label: 'Mostrador de la farmacia', pos: new THREE.Vector3(0, 0, 5.8), text: 'Medicinas de otro mundo: jarabe de luna, vendas de seda de araña... Marisol te explica cada frasco con paciencia.' });
+  } else if (key === 'gimnasio') {
+    box(11, 0.3, 11, 0xc94f4f, 6, 0.26, -1);
+    for (const s of [-1, 1]) { box(11, 0.12, 0.3, 0x263238, 6, 1 + (s + 1) / 2, -1 + s * 5.4); box(0.25, 1, 11, 0x263238, 6 + s * 5.4, 1, -1); }
+    blk(6, -1, 0.5, 11); blk(11.4, -1, 0.5, 11);
+    for (let i = 0; i < 3; i++) {
+      box(2.6, 0.55, 0.9, 0x263238, -10 + i * 3.2, 0.5, -8);
+      box(3.4, 0.22, 0.22, 0x11141a, -10 + i * 3.2, 1.15, -8);
+      box(0.5, 0.85, 0.5, 0x11141a, -11.5 + i * 3.2, 1.15, -8);
+      box(0.5, 0.85, 0.5, 0x11141a, -8.5 + i * 3.2, 1.15, -8);
+      blk(-10 + i * 3.2, -8, 3.6, 1);
+    }
+  } else if (key === 'mansion') {
+    box(9, 0.08, 7, 0x6b4a2f, -6, 0.25, -4);
+    box(4.6, 0.9, 1.7, 0x5d4037, 8, 0.75, -6); box(4.6, 1.3, 0.5, 0x5d4037, 8, 1.1, -6.8);
+    const t = makeTag('Sala de estar', '#ffe9a8'); t.scale.set(3, 0.7, 1); t.position.set(8, 2.8, -6); scene.add(t);
+    box(1.6, 2, 1.2, 0x33241a, -1, 1.2, -10.4);           // chimenea
+    glow(1.1, 0.7, 0.2, 0xff9a3d, -1, 0.9, -9.7);
+    interactables.push({ type: 'info', label: 'Sala de estar', pos: new THREE.Vector3(-1, 0, -8), text: 'Una de las 4 salas de estar de tu mansión. Tiene chimenea y vistas al patio de la piscina. (Pronto podrás recorrer más pisos.)' });
+  }
+
+  (npcs || []).forEach((p, i) => {
+    const doll = makeDoll({ gender: p.gender ?? 'chica', hair: p.hair, hairColor: p.hairColor ?? 0x3b2b20, outfit: p.outfit, outfitColor: p.color, face: p.face });
+    doll.position.set((i - (npcs.length - 1) / 2) * 4, 0.2, key === 'farmacia' ? 5.2 : -3); scene.add(doll);
+    const t = makeTag(p.name, '#ffe9a8'); t.scale.set(2.4, 0.6, 1); t.position.y = 2.5; doll.add(t);
+    interactables.push({ type: 'npc', label: p.name, pos: doll.position, text: p.line });
+  });
+
+  return { colliders, interactables, neighbors: [], spawn: { x: 0, z: 4, yaw: Math.PI } };
+}
+
+// ============================================================
+// CASA DE UN VECINO: interior acogedor (salón + cocina + dormitorio)
+// ============================================================
+const PELO_HEX = [0x3b2b20, 0x141414, 0xd9a441, 0xb5533c];
+export function buildHouseInterior(scene, idx, vecino) {
+  sceneTmp = scene;
+  const colliders = [];
+  const interactables = [];
+  const blk = (x, z, w, d) => colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+  const glowOn = (w, h, d, c, x, y, z) => { const m = box(w, h, d, c, x, y, z); m.material = new THREE.MeshBasicMaterial({ color: c }); return m; };
+  const pared = [0xd9c3a8, 0xc9d9e8, 0xe8c9cf, 0xcfe8cf, 0xe8e0c9, 0xd9c9e8][idx % 6];
+  const W = 15, D = 11;
+
+  box(W, 0.2, D, 0xa4784e, 0, 0.1, 0);                      // suelo de madera
+  for (let lx = -W / 2 + 1; lx < W / 2; lx += 1.4) box(0.05, 0.22, D, 0x8a5f3e, lx, 0.11, 0);
+  box(W, 4.2, 0.6, pared, 0, 2.1, -D / 2);
+  box(0.6, 4.2, D, pared, -W / 2, 2.1, 0);
+  box(0.6, 4.2, D, pared, W / 2, 2.1, 0);
+  box(W / 2 - 2, 4.2, 0.6, pared, -W / 4 - 1, 2.1, D / 2);  // frente con hueco de puerta
+  box(W / 2 - 2, 4.2, 0.6, pared, W / 4 + 1, 2.1, D / 2);
+  box(W, 0.3, D, 0x5d4a38, 0, 4.5, 0);                      // techo
+  blk(0, -D / 2 - 0.8, W, 1.6); blk(-W / 2 - 0.8, 0, 1.6, D); blk(W / 2 + 0.8, 0, 1.6, D);
+  glowOn(1, 0.16, 1, 0xffe9a8, -4, 4.2, 0); glowOn(1, 0.16, 1, 0xffe9a8, 4, 4.2, -2);
+
+  // SALÓN (izquierda)
+  box(4, 0.5, 1.4, [0x93414f, 0x4a617c, 0x4f7a44][idx % 3], -4.6, 0.55, 1.2);        // sofá
+  box(4, 0.9, 0.4, [0x93414f, 0x4a617c, 0x4f7a44][idx % 3], -4.6, 0.9, 1.9);         // respaldo
+  box(1.1, 0.14, 0.5, 0xf5f1e8, -5.6, 0.92, 1.2); box(1.1, 0.14, 0.5, 0xffd97a, -3.6, 0.92, 1.2);
+  box(1.9, 0.4, 1.1, 0x6b4a2f, -4.6, 0.4, -0.6);                                     // mesa centro
+  box(1.6, 0.06, 0.9, 0xd7ccc0, -4.6, 0.63, -0.6);
+  box(3.2, 0.5, 0.16, 0x1a2028, -4.6, 1.5, -D / 2 + 0.5);                            // TV
+  glowOn(2.9, 0.42, 0.06, 0x7fd7ff, -4.6, 1.5, -D / 2 + 0.4);
+  box(3.6, 0.06, 2.6, 0x93414f, -4.6, 0.22, 0.3);                                    // alfombra
+  const cuadro = box(0.1, 1.1, 1.6, [0xffb74d, 0x4fc3f7, 0xf06292][idx % 3], -W / 2 + 0.36, 2.4, -1.5);
+  blk(-4.6, 1.2, 4.4, 1.6); blk(-4.6, -0.6, 2.1, 1.3);
+
+  // COCINA (fondo derecha)
+  box(4.6, 1, 1, 0xd7ccc0, 4.7, 0.7, -D / 2 + 0.9);          // encimera
+  box(4.6, 0.12, 1.05, 0x8a8f99, 4.7, 1.26, -D / 2 + 0.9);
+  box(0.9, 0.4, 0.16, 0x37474f, 5.6, 1.5, -D / 2 + 0.42);    // fuegos
+  box(1.2, 2, 0.9, 0xe8edf2, 2.2, 1.2, -D / 2 + 0.85);       // nevera
+  box(3, 0.8, 0.7, 0x8a5f3e, 4.5, 3.2, -D / 2 + 0.75);       // armarios altos
+  box(1.4, 0.75, 0.8, 0x6b4a2f, 3.4, 0.6, -2.6);             // mesita
+  box(1.1, 0.1, 0.7, 0xd7ccc0, 3.4, 1, -2.6);
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.34, 8), M(0xef5350));
+  pot.position.set(4.4, 1.45, -D / 2 + 0.9); sceneTmp.add(pot);
+  blk(4.7, -D / 2 + 0.9, 4.8, 1.2); blk(2.2, -D / 2 + 0.85, 1.4, 1.1); blk(3.4, -2.6, 1.6, 1);
+
+  // DORMITORIO (frente derecha)
+  box(2.2, 0.5, 3.4, 0xe8edf2, 5.6, 0.55, 3);                 // cama
+  box(2.2, 0.34, 3.5, [0x4a617c, 0x93414f, 0x4f7a44][(idx + 1) % 3], 5.6, 0.85, 3.1);
+  box(2.2, 0.2, 0.9, 0xffffff, 5.6, 1.05, 1.6);               // almohada
+  box(2.4, 1.3, 0.3, 0x5d4037, 5.6, 0.9, 1.2);                // cabecero
+  box(0.8, 0.7, 0.8, 0x6b4a2f, 3.9, 0.55, 1.5);               // mesilla
+  glowOn(0.4, 0.4, 0.4, 0xffd97a, 3.9, 1.1, 1.5);             // flexo encendido
+  box(1.3, 2.6, 0.9, 0x7a5a35, 6.8, 1.5, 0.4);                // armario
+  blk(5.6, 3, 2.4, 3.6); blk(6.8, 0.4, 1.5, 1.1);
+
+  // maceta
+  box(0.7, 0.7, 0.7, 0x8f5e3c, -1.2, 0.55, D / 2 - 1.4);
+  const bush = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.8, 6), M(0x2e8b40));
+  bush.position.set(-1.2, 1.9, D / 2 - 1.4); sceneTmp.add(bush);
+
+  // EL/LA VECINO/A dentro de su casa
+  if (vecino) {
+    const doll = makeDoll({ gender: 'chica', hair: vecino.hair ?? 1, hairColor: PELO_HEX[idx % 4], outfit: idx % 3, outfitColor: vecino.color, face: idx % 4 });
+    doll.position.set(-2.2, 0.2, -0.4); sceneTmp.add(doll);
+    const t = makeTag(vecino.name, '#ffe9a8'); t.scale.set(3, 0.7, 1); t.position.y = 2.6; doll.add(t);
+    interactables.push({ type: 'npc', label: vecino.name, pos: doll.position, text: vecino.line });
+  }
+
+  const ex = makeTag('SALIDA (E)', '#b8f0c0'); ex.scale.set(2.4, 0.6, 1); ex.position.set(0, 3, D / 2 - 0.7); sceneTmp.add(ex);
+  interactables.push({ type: 'exit', label: 'Salir a la calle', pos: new THREE.Vector3(0, 0, D / 2 - 1.2) });
+  return { colliders, interactables, neighbors: [], spawn: { x: 0, z: -0.5, yaw: Math.PI } };
+}
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
